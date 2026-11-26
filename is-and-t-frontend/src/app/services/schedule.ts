@@ -1,9 +1,14 @@
+/**
+ * Schedules and shifts: the data types for weeks, time blocks and requests, the calls to
+ * /api/me/schedule and /api/admin/schedule, and small helpers for showing hours and durations.
+ */
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Semester } from './calendar';
 
-export type Day = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+export type Day =
+  'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export const WEEKDAYS: Day[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
 export const ALL_DAYS: Day[] = [...WEEKDAYS, 'SATURDAY', 'SUNDAY'];
 
@@ -12,6 +17,8 @@ export interface TimeBlock {
   day: Day;
   start: string;
   end: string;
+  /** Only for showing: a word drawn on the block in a calendar ("Extra", a task's title). Never sent. */
+  label?: string;
 }
 
 export interface RequestInfo {
@@ -85,7 +92,20 @@ export function dayName(day: Day): string {
 
 /** Total hours of a list of blocks. */
 export function totalHours(blocks: TimeBlock[]): number {
-  return blocks.reduce((sum, block) => sum + Math.max(0, minutes(block.end) - minutes(block.start)), 0) / 60;
+  return (
+    blocks.reduce((sum, block) => sum + Math.max(0, minutes(block.end) - minutes(block.start)), 0) /
+    60
+  );
+}
+
+/** How long a stretch of time is: "30 min", "1 h", "1 h 30 min". */
+export function durationText(start: string, end: string): string {
+  const total = Math.max(0, minutes(end) - minutes(start));
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  return (
+    [hours ? `${hours} h` : '', mins ? `${mins} min` : ''].filter(Boolean).join(' ') || '0 min'
+  );
 }
 
 /** "09:30" → 570 (minutes after midnight) */
@@ -124,7 +144,12 @@ export function mergeShifts(blocks: TimeBlock[]): TimeBlock[] {
 }
 
 /** Adds the same hours on each of the given days ("Mon, Wed, Fri 9:00–12:00"). */
-export function addOnDays(blocks: TimeBlock[], days: Day[], start: string, end: string): TimeBlock[] {
+export function addOnDays(
+  blocks: TimeBlock[],
+  days: Day[],
+  start: string,
+  end: string,
+): TimeBlock[] {
   return mergeShifts([...blocks, ...days.map((day) => ({ day, start, end }))]);
 }
 
@@ -143,15 +168,29 @@ export class MyScheduleApi {
   }
 
   get(semesterId: number): Promise<StudentSchedule> {
-    return firstValueFrom(this.http.get<StudentSchedule>('/api/me/schedule', { params: { semesterId } }));
+    return firstValueFrom(
+      this.http.get<StudentSchedule>('/api/me/schedule', { params: { semesterId } }),
+    );
   }
 
-  saveAvailability(semesterId: number, classes: TimeBlock[], preferred: TimeBlock[]): Promise<StudentSchedule> {
-    return firstValueFrom(this.http.put<StudentSchedule>('/api/me/schedule/availability', { classes, preferred }, { params: { semesterId } }));
+  saveAvailability(
+    semesterId: number,
+    classes: TimeBlock[],
+    preferred: TimeBlock[],
+  ): Promise<StudentSchedule> {
+    return firstValueFrom(
+      this.http.put<StudentSchedule>(
+        '/api/me/schedule/availability',
+        { classes, preferred },
+        { params: { semesterId } },
+      ),
+    );
   }
 
   submit(semesterId: number): Promise<StudentSchedule> {
-    return firstValueFrom(this.http.post<StudentSchedule>('/api/me/schedule/submit', null, { params: { semesterId } }));
+    return firstValueFrom(
+      this.http.post<StudentSchedule>('/api/me/schedule/submit', null, { params: { semesterId } }),
+    );
   }
 }
 
@@ -161,7 +200,9 @@ export class AdminScheduleApi {
   private readonly http = inject(HttpClient);
 
   week(start?: string): Promise<Week> {
-    return firstValueFrom(this.http.get<Week>('/api/admin/schedule/week', { params: start ? { start } : {} }));
+    return firstValueFrom(
+      this.http.get<Week>('/api/admin/schedule/week', { params: start ? { start } : {} }),
+    );
   }
 
   requests(): Promise<PendingRequest[]> {
@@ -169,19 +210,70 @@ export class AdminScheduleApi {
   }
 
   student(studentId: number, semesterId: number): Promise<StudentSchedule> {
-    return firstValueFrom(this.http.get<StudentSchedule>(`/api/admin/schedule/students/${studentId}`, { params: { semesterId } }));
+    return firstValueFrom(
+      this.http.get<StudentSchedule>(`/api/admin/schedule/students/${studentId}`, {
+        params: { semesterId },
+      }),
+    );
   }
 
-  setShifts(studentId: number, semesterId: number, shifts: TimeBlock[], requestId?: number): Promise<Saved<StudentSchedule>> {
-    return firstValueFrom(this.http.put<Saved<StudentSchedule>>(`/api/admin/schedule/students/${studentId}/shifts`,
-      { shifts, requestId: requestId ?? null }, { params: { semesterId } }));
+  setShifts(
+    studentId: number,
+    semesterId: number,
+    shifts: TimeBlock[],
+    requestId?: number,
+  ): Promise<Saved<StudentSchedule>> {
+    return firstValueFrom(
+      this.http.put<Saved<StudentSchedule>>(
+        `/api/admin/schedule/students/${studentId}/shifts`,
+        { shifts, requestId: requestId ?? null },
+        { params: { semesterId } },
+      ),
+    );
   }
 
   addChange(studentId: number, change: Omit<ShiftChange, 'id'>): Promise<Saved<ShiftChange>> {
-    return firstValueFrom(this.http.post<Saved<ShiftChange>>(`/api/admin/schedule/students/${studentId}/exceptions`, change));
+    return firstValueFrom(
+      this.http.post<Saved<ShiftChange>>(
+        `/api/admin/schedule/students/${studentId}/exceptions`,
+        change,
+      ),
+    );
   }
 
   async deleteChange(id: number): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/admin/schedule/exceptions/${id}`));
   }
+}
+
+/** One choice in a time dropdown: the value ("13:30") and how it reads ("1:30 PM"). */
+export interface TimeOption {
+  value: string;
+  label: string;
+}
+
+/** "13:30" → "1:30 PM" */
+export function timeLabel(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Every quarter hour from 5:00 AM to 11:45 PM, the hours the team could work. */
+const QUARTER_HOURS: TimeOption[] = Array.from({ length: (24 - 5) * 4 }, (_, i) => {
+  const value = clock(5 * 60 + i * 15);
+  return { value, label: timeLabel(value) };
+});
+
+/**
+ * The choices for a time dropdown (used everywhere instead of the browser's own time picker). A
+ * current value that isn't on a quarter hour, or is outside the usual hours, is kept in the list,
+ * in its place, so opening a form never changes a time by itself.
+ */
+export function timeOptions(current?: string | null): TimeOption[] {
+  if (!current || QUARTER_HOURS.some((option) => option.value === current)) {
+    return QUARTER_HOURS;
+  }
+  return [...QUARTER_HOURS, { value: current, label: timeLabel(current) }].sort((a, b) =>
+    a.value.localeCompare(b.value),
+  );
 }

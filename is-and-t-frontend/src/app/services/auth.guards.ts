@@ -15,8 +15,15 @@ function loginPage(router: Router, path: string, wasLoggedIn: boolean): UrlTree 
 }
 
 /** With a temporary password, the account page (to choose a new one) is the only page that opens. */
-function passwordFirst(auth: Auth, router: Router, url: string, accountPath: string): UrlTree | null {
-  return auth.mustChangePassword() && !url.startsWith(accountPath) ? router.createUrlTree([accountPath]) : null;
+function passwordFirst(
+  auth: Auth,
+  router: Router,
+  url: string,
+  accountPath: string,
+): UrlTree | null {
+  return auth.mustChangePassword() && !url.startsWith(accountPath)
+    ? router.createUrlTree([accountPath])
+    : null;
 }
 
 /** Student portal pages: students only. Not logged in goes to the login page, an admin to the admin portal. */

@@ -68,7 +68,11 @@ export class Login implements OnInit {
       // Otherwise their home page, or the page they were on last if they chose that on the Account page.
       const user = this.auth.currentUser();
       const home = admin ? '/admin' : '/home';
-      const next = this.auth.mustChangePassword() ? (admin ? '/admin/account' : '/account') : (user && this.lastPage.after(user)) || home;
+      const next = this.auth.mustChangePassword()
+        ? admin
+          ? '/admin/account'
+          : '/account'
+        : (user && this.lastPage.after(user)) || home;
       await this.router.navigateByUrl(next);
     } catch (error) {
       this.error.set(errorMessage(error));

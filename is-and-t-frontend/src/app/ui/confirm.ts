@@ -1,4 +1,12 @@
-import { Component, ElementRef, Injectable, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injectable,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 export interface ConfirmRequest {
   title: string;
@@ -35,14 +43,31 @@ export class Confirm {
 @Component({
   selector: 'app-confirm-dialog',
   template: `
-    <dialog #dialog class="app-dialog w-[min(28rem,calc(100vw-2rem))] rounded-3xl p-0" aria-labelledby="confirm-title" (close)="confirm.answer(false)">
+    <dialog
+      #dialog
+      class="app-dialog w-[min(28rem,calc(100vw-2rem))] rounded-3xl p-0"
+      aria-labelledby="confirm-title"
+      (close)="confirm.answer(false)"
+    >
       @if (confirm.current(); as request) {
         <div class="p-6">
-          <h2 id="confirm-title" class="text-lg font-semibold text-slate-900">{{ request.title }}</h2>
+          <h2 id="confirm-title" class="text-lg font-semibold text-slate-900">
+            {{ request.title }}
+          </h2>
           <p class="mt-2 text-sm leading-6 text-slate-600">{{ request.message }}</p>
           <div class="mt-6 flex justify-end gap-2">
-            <button type="button" class="btn btn-quiet" (click)="confirm.answer(false)">Cancel</button>
-            <button type="button" class="btn text-white" [class.submit-button]="!request.danger" [class.danger-button]="request.danger" (click)="confirm.answer(true)">{{ request.confirmLabel }}</button>
+            <button type="button" class="btn btn-quiet" (click)="confirm.answer(false)">
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="btn text-white"
+              [class.submit-button]="!request.danger"
+              [class.danger-button]="request.danger"
+              (click)="confirm.answer(true)"
+            >
+              {{ request.confirmLabel }}
+            </button>
           </div>
         </div>
       }

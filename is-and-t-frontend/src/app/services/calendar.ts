@@ -5,7 +5,11 @@ import { firstValueFrom } from 'rxjs';
 export type SemesterType = 'FALL' | 'SPRING' | 'SUMMER';
 
 /** The usual weekly hour limit for each semester type (matches SemesterType in the backend). */
-export const DEFAULT_HOUR_LIMIT: Record<SemesterType, number> = { FALL: 20, SPRING: 20, SUMMER: 40 };
+export const DEFAULT_HOUR_LIMIT: Record<SemesterType, number> = {
+  FALL: 20,
+  SPRING: 20,
+  SUMMER: 40,
+};
 
 /** Dates travel as "2026-08-24" strings, which is also what <input type="date"> uses. */
 export interface Semester {
@@ -62,7 +66,9 @@ export class CalendarApi {
 
   /** What deleting a semester would also delete, for the confirmation. */
   semesterUsage(id: number): Promise<SemesterUsage> {
-    return firstValueFrom(this.http.get<SemesterUsage>(`/api/admin/schedule/semesters/${id}/usage`));
+    return firstValueFrom(
+      this.http.get<SemesterUsage>(`/api/admin/schedule/semesters/${id}/usage`),
+    );
   }
 
   async deleteSemester(id: number): Promise<void> {
@@ -74,7 +80,9 @@ export class CalendarApi {
   }
 
   addHoliday(name: string, from: string, to: string | null): Promise<HolidayChanges> {
-    return firstValueFrom(this.http.post<HolidayChanges>('/api/admin/holidays', { name, from, to }));
+    return firstValueFrom(
+      this.http.post<HolidayChanges>('/api/admin/holidays', { name, from, to }),
+    );
   }
 
   /** Sends the file as multipart/form-data, the same way an HTML form with a file field would. */
@@ -85,8 +93,15 @@ export class CalendarApi {
   }
 
   /** A holiday's days (ids) become the name and dates given, in one step. */
-  editHoliday(ids: number[], name: string, from: string, to: string | null): Promise<HolidayChanges> {
-    return firstValueFrom(this.http.put<HolidayChanges>('/api/admin/holidays', { ids, holiday: { name, from, to } }));
+  editHoliday(
+    ids: number[],
+    name: string,
+    from: string,
+    to: string | null,
+  ): Promise<HolidayChanges> {
+    return firstValueFrom(
+      this.http.put<HolidayChanges>('/api/admin/holidays', { ids, holiday: { name, from, to } }),
+    );
   }
 
   async deleteHoliday(id: number): Promise<void> {

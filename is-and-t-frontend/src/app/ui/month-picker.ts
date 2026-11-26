@@ -37,7 +37,9 @@ function addMonths(first: string, months: number): string {
   selector: 'app-month-picker',
   template: `
     <div class="flex items-center justify-between gap-2">
-      <button type="button" class="icon-button" aria-label="Previous month" (click)="move(-1)">‹</button>
+      <button type="button" class="icon-button" aria-label="Previous month" (click)="move(-1)">
+        ‹
+      </button>
       <p class="text-sm font-semibold text-slate-900" aria-live="polite">{{ title() }}</p>
       <button type="button" class="icon-button" aria-label="Next month" (click)="move(1)">›</button>
     </div>
@@ -46,28 +48,50 @@ function addMonths(first: string, months: number): string {
       <thead>
         <tr class="text-[0.7rem] uppercase tracking-wider text-slate-500">
           <th scope="col" class="w-14 py-1 font-semibold"><span class="sr-only">Week</span></th>
-          @for (name of dayNames; track name) { <th scope="col" class="py-1 font-semibold">{{ name }}</th> }
+          @for (name of dayNames; track name) {
+            <th scope="col" class="py-1 font-semibold">{{ name }}</th>
+          }
         </tr>
       </thead>
       <tbody>
         @for (week of weeks(); track week.monday) {
           <tr>
             <td>
-              <button type="button" class="w-full rounded-lg px-1 py-2 text-[0.7rem] font-semibold text-teal-900"
+              <button
+                type="button"
+                class="w-full rounded-lg px-1 py-2 text-[0.7rem] font-semibold text-teal-900"
                 [class.nav-item-active]="week.monday === selectedWeek()"
-                [attr.aria-label]="'Week of ' + week.label" [attr.aria-pressed]="week.monday === selectedWeek()"
-                (click)="pick.emit({ date: week.monday, whole: 'week' })">Week</button>
+                [attr.aria-label]="'Week of ' + week.label"
+                [attr.aria-pressed]="week.monday === selectedWeek()"
+                (click)="pick.emit({ date: week.monday, whole: 'week' })"
+              >
+                Week
+              </button>
             </td>
             @for (day of week.days; track day.date) {
               <td>
-                <button type="button" class="flex h-12 w-full flex-col items-center justify-start rounded-lg pt-1.5"
+                <button
+                  type="button"
+                  class="flex h-12 w-full flex-col items-center justify-start rounded-lg pt-1.5"
                   [class.nav-item-active]="week.monday === selectedWeek()"
-                  [class.text-slate-400]="!day.inMonth" [class.text-slate-800]="day.inMonth"
-                  [attr.aria-label]="day.label + (day.count ? ', ' + day.count.tasks + ' tasks' : '')"
-                  (click)="pick.emit({ date: day.date, whole: 'day' })">
-                  <span class="flex size-6 items-center justify-center rounded-full text-xs font-semibold" [class.badge-solid]="day.date === today()">{{ day.number }}</span>
+                  [class.text-slate-400]="!day.inMonth"
+                  [class.text-slate-800]="day.inMonth"
+                  [attr.aria-label]="
+                    day.label + (day.count ? ', ' + day.count.tasks + ' tasks' : '')
+                  "
+                  (click)="pick.emit({ date: day.date, whole: 'day' })"
+                >
+                  <span
+                    class="flex size-6 items-center justify-center rounded-full text-xs font-semibold"
+                    [class.badge-solid]="day.date === today()"
+                    >{{ day.number }}</span
+                  >
                   @if (day.count && day.count.tasks > 0) {
-                    <span class="mt-0.5 text-[0.65rem] font-semibold leading-none" [class.text-amber-700]="day.count.unassigned > 0" [class.text-slate-500]="day.count.unassigned === 0">
+                    <span
+                      class="mt-0.5 text-[0.65rem] font-semibold leading-none"
+                      [class.text-amber-700]="day.count.unassigned > 0"
+                      [class.text-slate-500]="day.count.unassigned === 0"
+                    >
                       {{ day.count.tasks }} task{{ day.count.tasks === 1 ? '' : 's' }}
                     </span>
                   }
@@ -78,7 +102,10 @@ function addMonths(first: string, months: number): string {
         }
       </tbody>
     </table>
-    <p class="mt-2 text-xs text-slate-500">Click a day to see its week, or “Week” for the whole week. <span class="text-amber-700">Amber</span>: has unassigned tasks.</p>
+    <p class="mt-2 text-xs text-slate-500">
+      Click a day to see its week, or “Week” for the whole week.
+      <span class="text-amber-700">Amber</span>: has unassigned tasks.
+    </p>
   `,
 })
 export class MonthPicker {
@@ -103,7 +130,11 @@ export class MonthPicker {
   }
 
   protected readonly title = computed(() =>
-    new Date(`${this.month()}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+    new Date(`${this.month()}T12:00:00`).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
 
   /** The weeks (Mon–Sun) that cover the month. */
   protected readonly weeks = computed(() => {
@@ -117,7 +148,11 @@ export class MonthPicker {
           date,
           number: Number(date.slice(8)),
           inMonth: date.slice(0, 7) === month,
-          label: new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
+          label: new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          }),
           count: this.counts()[date] as DayCount | undefined,
         };
       });

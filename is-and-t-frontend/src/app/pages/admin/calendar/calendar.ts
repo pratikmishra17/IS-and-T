@@ -1,7 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, input } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { CalendarApi, DEFAULT_HOUR_LIMIT, Holiday, HolidayChanges, Semester, SemesterDetails, SemesterType } from '../../../services/calendar';
+import {
+  CalendarApi,
+  DEFAULT_HOUR_LIMIT,
+  Holiday,
+  HolidayChanges,
+  Semester,
+  SemesterDetails,
+  SemesterType,
+} from '../../../services/calendar';
 import { errorMessage } from '../../../services/errors';
 import { Confirm } from '../../../ui/confirm';
 import { SidePanel } from '../../../ui/side-panel';
@@ -24,6 +32,8 @@ interface HolidayGroup {
   templateUrl: './calendar.html',
 })
 export class AdminCalendar implements OnInit {
+  /** Shown inside another page (the Planner's Calendar tab, My account): no page title of its own. */
+  readonly embedded = input(false);
   private readonly api = inject(CalendarApi);
   private readonly confirm = inject(Confirm);
   private readonly toasts = inject(Toasts);
@@ -42,7 +52,13 @@ export class AdminCalendar implements OnInit {
         previous.last = day.date;
         previous.days.push(day);
       } else {
-        groups.push({ name: day.name, first: day.date, last: day.date, days: [day], imported: day.source === 'ICS_IMPORT' });
+        groups.push({
+          name: day.name,
+          first: day.date,
+          last: day.date,
+          days: [day],
+          imported: day.source === 'ICS_IMPORT',
+        });
       }
     }
     return this.showPastHolidays() ? groups : groups.filter((group) => group.last >= this.today);
@@ -125,10 +141,16 @@ export class AdminCalendar implements OnInit {
     }
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     const lost = [
-      usage.weeklyShifts > 0 ? `${plural(usage.weeklyShifts, 'weekly shift', 'weekly shifts')} for ${plural(usage.studentsWithShifts, 'student', 'students')}` : '',
-      usage.studentsWithAvailability > 0 ? `the class times and hours ${plural(usage.studentsWithAvailability, 'student', 'students')} entered` : '',
+      usage.weeklyShifts > 0
+        ? `${plural(usage.weeklyShifts, 'weekly shift', 'weekly shifts')} for ${plural(usage.studentsWithShifts, 'student', 'students')}`
+        : '',
+      usage.studentsWithAvailability > 0
+        ? `the class times and hours ${plural(usage.studentsWithAvailability, 'student', 'students')} entered`
+        : '',
       usage.hoursRequests > 0 ? plural(usage.hoursRequests, 'hours request', 'hours requests') : '',
-      usage.shiftChanges > 0 ? plural(usage.shiftChanges, 'shift change request', 'shift change requests') : '',
+      usage.shiftChanges > 0
+        ? plural(usage.shiftChanges, 'shift change request', 'shift change requests')
+        : '',
     ].filter(Boolean);
     const ok = await this.confirm.ask({
       title: `Delete ${semester.name}?`,
@@ -161,7 +183,11 @@ export class AdminCalendar implements OnInit {
 
   protected openEditHoliday(group: HolidayGroup): void {
     this.editingHoliday.set(group);
-    this.holidayDraft = { name: group.name, from: group.first, to: group.last === group.first ? '' : group.last };
+    this.holidayDraft = {
+      name: group.name,
+      from: group.first,
+      to: group.last === group.first ? '' : group.last,
+    };
     this.formError.set(null);
     this.holidayPanelOpen.set(true);
   }
@@ -175,13 +201,21 @@ export class AdminCalendar implements OnInit {
     await this.submit(async () => {
       const { name, from, to } = this.holidayDraft;
       const changes = editing
-        ? await this.api.editHoliday(editing.days.map((day) => day.id), name, from, to || null)
+        ? await this.api.editHoliday(
+            editing.days.map((day) => day.id),
+            name,
+            from,
+            to || null,
+          )
         : await this.api.addHoliday(name, from, to || null);
       this.holidays.set(await this.api.holidays());
       this.holidayPanelOpen.set(false);
       // A holiday that's already over is hidden unless "Show past holidays" is on: say where it went.
       const past = (to || from) < this.today && !this.showPastHolidays();
-      this.toasts.success((editing ? `${name} was saved.` : this.describe(changes)) + (past ? ' It’s in the past, so it’s listed under “Show past holidays”.' : ''));
+      this.toasts.success(
+        (editing ? `${name} was saved.` : this.describe(changes)) +
+          (past ? ' It’s in the past, so it’s listed under “Show past holidays”.' : ''),
+      );
     });
   }
 
@@ -208,7 +242,10 @@ export class AdminCalendar implements OnInit {
     const days = group.days.length;
     const ok = await this.confirm.ask({
       title: `Delete ${group.name}?`,
-      message: days === 1 ? 'This day will no longer be a holiday.' : `All ${days} days will no longer be holidays.`,
+      message:
+        days === 1
+          ? 'This day will no longer be a holiday.'
+          : `All ${days} days will no longer be holidays.`,
       confirmLabel: 'Delete holiday',
       danger: true,
     });
@@ -245,7 +282,9 @@ export class AdminCalendar implements OnInit {
 
   private describe(changes: HolidayChanges): string {
     const added = `${changes.added} day${changes.added === 1 ? '' : 's'} added`;
-    return changes.skipped > 0 ? `${added}, ${changes.skipped} already ${changes.skipped === 1 ? 'was a holiday' : 'were holidays'}.` : `${added}.`;
+    return changes.skipped > 0
+      ? `${added}, ${changes.skipped} already ${changes.skipped === 1 ? 'was a holiday' : 'were holidays'}.`
+      : `${added}.`;
   }
 
   private nextDay(date: string): string {
@@ -255,6 +294,12 @@ export class AdminCalendar implements OnInit {
   }
 
   private emptySemester(): SemesterDetails {
-    return { name: '', type: 'FALL', startDate: '', endDate: '', weeklyHourLimit: DEFAULT_HOUR_LIMIT.FALL };
+    return {
+      name: '',
+      type: 'FALL',
+      startDate: '',
+      endDate: '',
+      weeklyHourLimit: DEFAULT_HOUR_LIMIT.FALL,
+    };
   }
 }

@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../../services/auth';
+import { AdminSettings } from '../admin/settings/settings';
 import { errorMessage } from '../../services/errors';
 import { Toasts } from '../../ui/toast';
 
@@ -11,7 +12,7 @@ import { Toasts } from '../../ui/toast';
  */
 @Component({
   selector: 'app-account',
-  imports: [FormsModule],
+  imports: [FormsModule, AdminSettings],
   templateUrl: './account.html',
 })
 export class Account {
@@ -24,7 +25,9 @@ export class Account {
     lastName: this.auth.currentUser()?.lastName ?? '',
   };
   protected readonly savingName = signal(false);
-  protected readonly afterLogin = signal<'HOME' | 'LAST_PAGE'>(this.auth.currentUser()?.afterLogin ?? 'HOME');
+  protected readonly afterLogin = signal<'HOME' | 'LAST_PAGE'>(
+    this.auth.currentUser()?.afterLogin ?? 'HOME',
+  );
   protected readonly savingPassword = signal(false);
   protected readonly passwordError = signal<string | null>(null);
 
@@ -49,7 +52,11 @@ export class Account {
     this.afterLogin.set(choice);
     try {
       await this.auth.setAfterLogin(choice);
-      this.toasts.success(choice === 'HOME' ? `After logging in you’ll see the ${this.auth.isAdmin() ? 'Dashboard' : 'Home page'}.` : 'After logging in you’ll go back to the page you were on.');
+      this.toasts.success(
+        choice === 'HOME'
+          ? `After logging in you’ll see the ${this.auth.isAdmin() ? 'Dashboard' : 'Home page'}.`
+          : 'After logging in you’ll go back to the page you were on.',
+      );
     } catch (error) {
       this.afterLogin.set(before);
       this.toasts.error(errorMessage(error));

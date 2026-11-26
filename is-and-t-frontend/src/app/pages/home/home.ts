@@ -3,6 +3,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../services/auth';
 import { errorMessage } from '../../services/errors';
+import { plannedInOrder } from '../../services/inventory';
 import { MyDay, PortalApi, at, countdown } from '../../services/portal';
 import { Task } from '../../services/tasks';
 
@@ -28,6 +29,7 @@ interface TimelineEntry {
 export class Home implements OnInit, OnDestroy {
   private readonly api = inject(PortalApi);
   protected readonly auth = inject(Auth);
+  protected readonly plannedInOrder = plannedInOrder;
 
   protected readonly day = signal<MyDay | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -46,12 +48,23 @@ export class Home implements OnInit, OnDestroy {
       return [];
     }
     const shifts: TimelineEntry[] = day.shifts.map((s) => ({
-      start: s.start, end: s.end, kind: 'shift', label: s.extra ? 'Extra shift' : 'On shift', detail: '',
+      start: s.start,
+      end: s.end,
+      kind: 'shift',
+      label: s.extra ? 'Extra shift' : 'On shift',
+      detail: '',
     }));
     const tasks: TimelineEntry[] = day.tasks.map((t) => ({
-      start: t.startTime, end: t.endTime, kind: 'task', label: t.title, detail: t.location, task: t,
+      start: t.startTime,
+      end: t.endTime,
+      kind: 'task',
+      label: t.title,
+      detail: t.location,
+      task: t,
     }));
-    return [...shifts, ...tasks].sort((a, b) => a.start.localeCompare(b.start) || (a.kind === 'shift' ? -1 : 1));
+    return [...shifts, ...tasks].sort(
+      (a, b) => a.start.localeCompare(b.start) || (a.kind === 'shift' ? -1 : 1),
+    );
   });
 
   /** The next of your tasks still to come (or happening now): today's first, else the next one within two weeks. */
@@ -61,7 +74,10 @@ export class Home implements OnInit, OnDestroy {
     const today = day?.tasks
       .filter((t) => t.status === 'ASSIGNED' && at(t.date, t.endTime) > now)
       .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
-    return today ?? (day?.nextTask && at(day.nextTask.date, day.nextTask.endTime) > now ? day.nextTask : null);
+    return (
+      today ??
+      (day?.nextTask && at(day.nextTask.date, day.nextTask.endTime) > now ? day.nextTask : null)
+    );
   });
 
   /** Nothing on today (a weekend, say): your next shift, so the page isn't empty. */
@@ -72,7 +88,9 @@ export class Home implements OnInit, OnDestroy {
 
   protected readonly weekPercent = computed(() => {
     const day = this.day();
-    return day?.weeklyHourLimit ? Math.min(100, Math.round((day.weekHours / day.weeklyHourLimit) * 100)) : 0;
+    return day?.weeklyHourLimit
+      ? Math.min(100, Math.round((day.weekHours / day.weeklyHourLimit) * 100))
+      : 0;
   });
 
   async ngOnInit(): Promise<void> {
@@ -103,6 +121,10 @@ export class Home implements OnInit, OnDestroy {
     if (date === tomorrow.toLocaleDateString('en-CA')) {
       return 'tomorrow';
     }
-    return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
   }
 }

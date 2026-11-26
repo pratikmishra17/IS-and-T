@@ -25,11 +25,17 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       if (error instanceof HttpErrorResponse && error.status !== 0 && error.status !== 401) {
         auth.markContact(); // an error answer still came from the backend, through the session
       }
-      if (error instanceof HttpErrorResponse && error.status === 401 && !request.url.startsWith('/api/auth/')) {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        !request.url.startsWith('/api/auth/')
+      ) {
         const wasLoggedIn = auth.isLoggedIn();
         auth.clear();
-        void router.navigate([router.url.startsWith('/admin') ? '/admin/login' : '/login'],
-          wasLoggedIn ? { queryParams: { ended: 'ended' } } : {});
+        void router.navigate(
+          [router.url.startsWith('/admin') ? '/admin/login' : '/login'],
+          wasLoggedIn ? { queryParams: { ended: 'ended' } } : {},
+        );
       }
       return throwError(() => error);
     }),

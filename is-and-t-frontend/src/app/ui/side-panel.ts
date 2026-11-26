@@ -10,11 +10,19 @@ let nextId = 0;
 @Component({
   selector: 'app-side-panel',
   template: `
-    <dialog #dialog class="app-dialog side-panel p-0" [class.side-panel-wide]="wide()" [attr.aria-labelledby]="titleId" (close)="closed.emit()">
+    <dialog
+      #dialog
+      class="app-dialog side-panel p-0"
+      [class.side-panel-wide]="wide()"
+      [attr.aria-labelledby]="titleId"
+      (close)="closed.emit()"
+    >
       <div class="flex h-full flex-col">
         <header class="flex items-center justify-between border-b border-slate-200/70 px-6 py-4">
           <h2 [id]="titleId" class="text-lg font-semibold text-slate-900">{{ title() }}</h2>
-          <button type="button" class="icon-button" aria-label="Close" (click)="dialog.close()">✕</button>
+          <button type="button" class="icon-button" aria-label="Close" (click)="dialog.close()">
+            ✕
+          </button>
         </header>
         <div class="flex-1 overflow-y-auto px-6 py-5">
           <ng-content />

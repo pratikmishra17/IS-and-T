@@ -1,5 +1,14 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Component, ElementRef, Injectable, PLATFORM_ID, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injectable,
+  PLATFORM_ID,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Auth, EndReason } from '../services/auth';
 
@@ -111,7 +120,11 @@ export class SessionTimer {
 
     // Active since the last request, but the page itself isn't making any: keep the session alive.
     const idleWarningOpen = this.warning()?.kind === 'idle';
-    if (!idleWarningOpen && this.lastActivity > this.auth.lastContact && now - this.auth.lastContact > KEEP_ALIVE_MS) {
+    if (
+      !idleWarningOpen &&
+      this.lastActivity > this.auth.lastContact &&
+      now - this.auth.lastContact > KEEP_ALIVE_MS
+    ) {
       void this.ping();
     }
 
@@ -161,29 +174,52 @@ export function startSessionTimer(): void {
 @Component({
   selector: 'app-session-warning',
   template: `
-    <dialog #dialog class="app-dialog w-[min(28rem,calc(100vw-2rem))] rounded-3xl p-0" aria-labelledby="session-warning-title"
-      aria-describedby="session-warning-text" (cancel)="$event.preventDefault(); escape()">
+    <dialog
+      #dialog
+      class="app-dialog w-[min(28rem,calc(100vw-2rem))] rounded-3xl p-0"
+      aria-labelledby="session-warning-title"
+      aria-describedby="session-warning-text"
+      (cancel)="$event.preventDefault(); escape()"
+    >
       @if (timer.warning(); as warning) {
         <div class="p-6">
           @if (warning.kind === 'idle') {
-            <h2 id="session-warning-title" class="text-lg font-semibold text-slate-900">Still there?</h2>
+            <h2 id="session-warning-title" class="text-lg font-semibold text-slate-900">
+              Still there?
+            </h2>
             <p id="session-warning-text" class="mt-2 text-sm leading-6 text-slate-600">
-              For your security, you’ll be signed out in <strong class="tabular-nums" role="timer">{{ clock(warning.secondsLeft) }}</strong>
+              For your security, you’ll be signed out in
+              <strong class="tabular-nums" role="timer">{{ clock(warning.secondsLeft) }}</strong>
               because there’s been no activity.
             </p>
             <div class="mt-6 flex justify-end gap-2">
-              <button type="button" class="btn btn-quiet" (click)="timer.signOut(null)">Log out</button>
-              <button type="button" class="btn submit-button text-white" (click)="timer.stay()">Stay signed in</button>
+              <button type="button" class="btn btn-quiet" (click)="timer.signOut(null)">
+                Log out
+              </button>
+              <button type="button" class="btn submit-button text-white" (click)="timer.stay()">
+                Stay signed in
+              </button>
             </div>
           } @else {
-            <h2 id="session-warning-title" class="text-lg font-semibold text-slate-900">Your session is ending</h2>
+            <h2 id="session-warning-title" class="text-lg font-semibold text-slate-900">
+              Your session is ending
+            </h2>
             <p id="session-warning-text" class="mt-2 text-sm leading-6 text-slate-600">
-              Sessions last at most 12 hours. You’ll be signed out in <strong class="tabular-nums" role="timer">{{ clock(warning.secondsLeft) }}</strong>,
-              so save anything you’re working on, then log in again.
+              Sessions last at most 12 hours. You’ll be signed out in
+              <strong class="tabular-nums" role="timer">{{ clock(warning.secondsLeft) }}</strong
+              >, so save anything you’re working on, then log in again.
             </p>
             <div class="mt-6 flex justify-end gap-2">
-              <button type="button" class="btn btn-quiet" (click)="timer.signOut(null)">Log out now</button>
-              <button type="button" class="btn submit-button text-white" (click)="timer.dismissMaxWarning()">Got it</button>
+              <button type="button" class="btn btn-quiet" (click)="timer.signOut(null)">
+                Log out now
+              </button>
+              <button
+                type="button"
+                class="btn submit-button text-white"
+                (click)="timer.dismissMaxWarning()"
+              >
+                Got it
+              </button>
             </div>
           }
         </div>

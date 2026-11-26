@@ -1,3 +1,6 @@
+/**
+ * Signing in and out: the logged-in user and session, the calls to /api/auth, and password links.
+ */
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -21,6 +24,8 @@ export interface User {
   taskAccess?: 'VIEW' | 'COMPLETE' | 'EDIT' | null;
   /** What opens after logging in: the portal's home page, or the page they were on last. */
   afterLogin?: 'HOME' | 'LAST_PAGE';
+  /** Admin's student list only: when a login lock (too many wrong passwords) ends, or null if not locked. */
+  lockedUntil?: string | null;
 }
 
 /** Matches SessionResponse in the backend: who is logged in, and the rules for this login. */
@@ -94,7 +99,9 @@ export class Auth {
 
   /** Each portal is for one role: the backend refuses (403) an admin in the student portal and vice versa. */
   async login(email: string, password: string, portal: Role): Promise<void> {
-    this.state.set(await firstValueFrom(this.http.post<Session>('/api/auth/login', { email, password, portal })));
+    this.state.set(
+      await firstValueFrom(this.http.post<Session>('/api/auth/login', { email, password, portal })),
+    );
     this.markContact();
   }
 
@@ -152,19 +159,25 @@ export class Auth {
 
   /** Answers with the account's role, so the right portal's login page can open next. */
   async setPassword(token: string, password: string): Promise<Role> {
-    const response = await firstValueFrom(this.http.post<{ role: Role }>('/api/auth/set-password', { token, password }));
+    const response = await firstValueFrom(
+      this.http.post<{ role: Role }>('/api/auth/set-password', { token, password }),
+    );
     return response.role;
   }
 
   /** My account: change your own name; the copy of the current user updates with it. */
   async updateName(firstName: string, lastName: string): Promise<void> {
-    const user = await firstValueFrom(this.http.put<User>('/api/account/name', { firstName, lastName }));
+    const user = await firstValueFrom(
+      this.http.put<User>('/api/account/name', { firstName, lastName }),
+    );
     this.state.update((session) => (session ? { ...session, user } : session));
   }
 
   /** My account: what opens after logging in. */
   async setAfterLogin(afterLogin: 'HOME' | 'LAST_PAGE'): Promise<void> {
-    const user = await firstValueFrom(this.http.put<User>('/api/account/after-login', { afterLogin }));
+    const user = await firstValueFrom(
+      this.http.put<User>('/api/account/after-login', { afterLogin }),
+    );
     this.state.update((session) => (session ? { ...session, user } : session));
   }
 
@@ -176,7 +189,11 @@ export class Auth {
 
   /** Whether a set-password or reset link still works, so the page can say so before a password is typed. */
   async checkLink(token: string): Promise<LinkState> {
-    return (await firstValueFrom(this.http.post<{ state: LinkState }>('/api/auth/password-link/check', { token }))).state;
+    return (
+      await firstValueFrom(
+        this.http.post<{ state: LinkState }>('/api/auth/password-link/check', { token }),
+      )
+    ).state;
   }
 
   /** "Send me a new one": a fresh link goes to the email of the account behind a used or expired link. */

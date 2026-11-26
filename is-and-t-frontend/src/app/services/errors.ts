@@ -12,7 +12,11 @@ export function errorMessage(error: unknown): string {
     }
     const fieldErrors = error.error?.errors as Record<string, string> | undefined;
     if (fieldErrors && Object.keys(fieldErrors).length > 0) {
-      return Object.entries(fieldErrors).map(([field, message]) => `${field} ${message}`).join('. ') + '.';
+      return (
+        Object.entries(fieldErrors)
+          .map(([field, message]) => `${field} ${message}`)
+          .join('. ') + '.'
+      );
     }
     if (typeof error.error?.detail === 'string') {
       return error.error.detail;

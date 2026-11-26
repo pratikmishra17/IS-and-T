@@ -70,7 +70,9 @@ export class PortalApi {
   }
 
   week(start?: string): Promise<MyWeek> {
-    return firstValueFrom(this.http.get<MyWeek>('/api/me/week', { params: start ? { start } : {} }));
+    return firstValueFrom(
+      this.http.get<MyWeek>('/api/me/week', { params: start ? { start } : {} }),
+    );
   }
 
   stock(): Promise<StockLookup[]> {
@@ -84,11 +86,17 @@ export class PortalApi {
 
   /** A new link; the old one stops working. */
   regenerateCalendarLink(): Promise<{ url: string; webcalUrl: string }> {
-    return firstValueFrom(this.http.post<{ url: string; webcalUrl: string }>('/api/me/calendar/regenerate', null));
+    return firstValueFrom(
+      this.http.post<{ url: string; webcalUrl: string }>('/api/me/calendar/regenerate', null),
+    );
   }
 
   semesterHours(semesterId: number): Promise<{ weekStart: string; hours: number }[]> {
-    return firstValueFrom(this.http.get<{ weekStart: string; hours: number }[]>('/api/me/schedule/hours', { params: { semesterId } }));
+    return firstValueFrom(
+      this.http.get<{ weekStart: string; hours: number }[]>('/api/me/schedule/hours', {
+        params: { semesterId },
+      }),
+    );
   }
 }
 
@@ -104,5 +112,7 @@ export function countdown(from: Date, to: Date): string {
     return 'now';
   }
   const hours = Math.floor(minutes / 60);
-  return hours === 0 ? `in ${minutes} min` : `in ${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+  return hours === 0
+    ? `in ${minutes} min`
+    : `in ${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }

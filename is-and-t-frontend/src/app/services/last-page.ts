@@ -15,17 +15,19 @@ export class LastPage {
   private readonly auth = inject(Auth);
 
   constructor() {
-    inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe((event) => {
-      const user = this.auth.currentUser();
-      const url = (event as NavigationEnd).urlAfterRedirects;
-      if (user && !SKIPPED.test(url) && url.startsWith('/admin') === (user.role === 'ADMIN')) {
-        try {
-          localStorage.setItem(key(user), url);
-        } catch {
-          // storage blocked: nothing to go back to later
+    inject(Router)
+      .events.pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event) => {
+        const user = this.auth.currentUser();
+        const url = (event as NavigationEnd).urlAfterRedirects;
+        if (user && !SKIPPED.test(url) && url.startsWith('/admin') === (user.role === 'ADMIN')) {
+          try {
+            localStorage.setItem(key(user), url);
+          } catch {
+            // storage blocked: nothing to go back to later
+          }
         }
-      }
-    });
+      });
   }
 
   /** Where to go after logging in: the remembered page if they chose that, else null (their home page). */

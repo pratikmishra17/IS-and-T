@@ -32,9 +32,16 @@ export type ActivityWho = 'all' | 'admins' | 'students' | 'nobody';
 export class AdminActivityApi {
   private readonly http = inject(HttpClient);
 
-  list(filter: { q: string; who: ActivityWho; failed: boolean; page: number }): Promise<ActivityPage> {
-    return firstValueFrom(this.http.get<ActivityPage>('/api/admin/activity', {
-      params: { q: filter.q, who: filter.who, failed: filter.failed, page: filter.page },
-    }));
+  list(filter: {
+    q: string;
+    who: ActivityWho;
+    failed: boolean;
+    page: number;
+  }): Promise<ActivityPage> {
+    return firstValueFrom(
+      this.http.get<ActivityPage>('/api/admin/activity', {
+        params: { q: filter.q, who: filter.who, failed: filter.failed, page: filter.page },
+      }),
+    );
   }
 }

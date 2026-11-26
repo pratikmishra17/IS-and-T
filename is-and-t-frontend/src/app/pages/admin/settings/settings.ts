@@ -1,16 +1,24 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+/**
+ * Admin Settings page: the default task length, the daily summary email time and which admins get it.
+ */
+import { Component, OnInit, inject, signal, input } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { errorMessage } from '../../../services/errors';
 import { Settings, SettingsApi } from '../../../services/settings';
 import { Toasts } from '../../../ui/toast';
 
 /** Admin portal: Settings (/admin/settings). The daily digest and the default task length. */
+import { timeOptions } from '../../../services/schedule';
 @Component({
   selector: 'app-admin-settings',
   imports: [FormsModule],
   templateUrl: './settings.html',
 })
 export class AdminSettings implements OnInit {
+  /** The choices for every time field: quarter hours, labelled \"9:30 AM\". */
+  protected readonly timeOptions = timeOptions;
+  /** Shown inside another page (the Planner's Calendar tab, My account): no page title of its own. */
+  readonly embedded = input(false);
   private readonly api = inject(SettingsApi);
   private readonly toasts = inject(Toasts);
 
@@ -44,7 +52,11 @@ export class AdminSettings implements OnInit {
     this.saving.set(true);
     this.error.set(null);
     try {
-      this.show(await this.api.save(this.draft.digestTime, this.draft.defaultTaskDuration, [...this.draft.recipients]));
+      this.show(
+        await this.api.save(this.draft.digestTime, this.draft.defaultTaskDuration, [
+          ...this.draft.recipients,
+        ]),
+      );
       this.toasts.success('Settings saved.');
     } catch (error) {
       this.error.set(errorMessage(error));
@@ -57,7 +69,11 @@ export class AdminSettings implements OnInit {
     this.sending.set(true);
     try {
       const { sentTo } = await this.api.sendDigestNow();
-      this.toasts.success(sentTo === 0 ? 'Nobody is chosen to receive the digest.' : `Today’s digest was emailed to ${sentTo} admin${sentTo === 1 ? '' : 's'}.`);
+      this.toasts.success(
+        sentTo === 0
+          ? 'Nobody is chosen to receive the digest.'
+          : `Today’s digest was emailed to ${sentTo} admin${sentTo === 1 ? '' : 's'}.`,
+      );
     } catch (error) {
       this.toasts.error(errorMessage(error));
     } finally {

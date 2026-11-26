@@ -34,7 +34,9 @@ export class AdminUsers implements OnInit {
   private readonly toasts = inject(Toasts);
   protected readonly auth = inject(Auth);
 
-  protected readonly tab = remembered<AccountKind>('users.tab', 'students', { allowed: ['students', 'admins'] });
+  protected readonly tab = remembered<AccountKind>('users.tab', 'students', {
+    allowed: ['students', 'admins'],
+  });
   protected readonly accounts = signal<Record<AccountKind, User[]>>({ students: [], admins: [] });
   protected readonly loading = signal(true);
   protected readonly busyId = signal<number | null>(null);
@@ -49,9 +51,14 @@ export class AdminUsers implements OnInit {
     const query = this.search().trim().toLowerCase();
     const filter = this.statusFilter();
     const direction = this.sortAscending() ? 1 : -1;
-    return this.accounts()[this.tab()]
-      .filter((account) => !query || [account.firstName, account.lastName, account.email, account.studentId ?? '']
-        .some((value) => value.toLowerCase().includes(query)))
+    return this.accounts()
+      [this.tab()].filter(
+        (account) =>
+          !query ||
+          [account.firstName, account.lastName, account.email, account.studentId ?? ''].some(
+            (value) => value.toLowerCase().includes(query),
+          ),
+      )
       .filter((account) => filter === 'all' || this.statusOf(account) === filter)
       .sort((a, b) => direction * this.sortValue(a).localeCompare(this.sortValue(b)));
   });
@@ -65,7 +72,10 @@ export class AdminUsers implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [students, admins] = await Promise.all([this.api.list('students'), this.api.list('admins')]);
+      const [students, admins] = await Promise.all([
+        this.api.list('students'),
+        this.api.list('admins'),
+      ]);
       this.accounts.set({ students, admins });
     } catch (error) {
       this.toasts.error(errorMessage(error));
@@ -119,7 +129,12 @@ export class AdminUsers implements OnInit {
 
   protected openEdit(account: User): void {
     this.editing.set(account);
-    this.draft = { firstName: account.firstName, lastName: account.lastName, email: account.email, studentId: account.studentId ?? undefined };
+    this.draft = {
+      firstName: account.firstName,
+      lastName: account.lastName,
+      email: account.email,
+      studentId: account.studentId ?? undefined,
+    };
     this.formError.set(null);
     this.panelOpen.set(true);
   }
@@ -132,16 +147,23 @@ export class AdminUsers implements OnInit {
 
     const kind = this.tab();
     const editing = this.editing();
-    const details: AccountDetails = { ...this.draft, studentId: this.isStudents() ? this.draft.studentId : undefined };
+    const details: AccountDetails = {
+      ...this.draft,
+      studentId: this.isStudents() ? this.draft.studentId : undefined,
+    };
     this.saving.set(true);
     this.formError.set(null);
     try {
-      const saved = editing ? await this.api.update(kind, editing.id, details) : await this.api.add(kind, details);
+      const saved = editing
+        ? await this.api.update(kind, editing.id, details)
+        : await this.api.add(kind, details);
       this.replace(kind, saved);
       this.panelOpen.set(false);
-      this.toasts.success(editing
-        ? `${saved.firstName}’s details were saved.`
-        : `${saved.firstName} was added and emailed a link to set their password.`);
+      this.toasts.success(
+        editing
+          ? `${saved.firstName}’s details were saved.`
+          : `${saved.firstName} was added and emailed a link to set their password.`,
+      );
       if (editing && this.isMe(saved)) {
         await this.auth.loadSession();
       }
@@ -154,8 +176,11 @@ export class AdminUsers implements OnInit {
   }
 
   protected async sendLink(account: User): Promise<void> {
-    await this.run(account, () => this.api.sendPasswordLink(this.tab(), account.id),
-      `A set-password link was emailed to ${account.email}.`);
+    await this.run(
+      account,
+      () => this.api.sendPasswordLink(this.tab(), account.id),
+      `A set-password link was emailed to ${account.email}.`,
+    );
   }
 
   protected async disable(account: User): Promise<void> {
@@ -165,17 +190,48 @@ export class AdminUsers implements OnInit {
       confirmLabel: 'Disable',
     });
     if (ok) {
-      await this.run(account, () => this.api.disable(this.tab(), account.id), `${account.firstName}’s account is disabled.`);
+      await this.run(
+        account,
+        () => this.api.disable(this.tab(), account.id),
+        `${account.firstName}’s account is disabled.`,
+      );
     }
   }
 
   protected async setAccess(account: User, access: TaskAccess): Promise<void> {
-    await this.run(account, () => this.teamApi.setTaskAccess(account.id, access),
-      `${account.firstName} can now: ${TASK_ACCESS_LABEL[access].toLowerCase()}.`);
+    await this.run(
+      account,
+      () => this.teamApi.setTaskAccess(account.id, access),
+      `${account.firstName} can now: ${TASK_ACCESS_LABEL[access].toLowerCase()}.`,
+    );
+  }
+
+  /** Locked out after too many wrong passwords (or reset requests), and the lock hasn't run out yet. */
+  protected isLocked(account: User): boolean {
+    return !!account.lockedUntil && new Date(account.lockedUntil).getTime() > Date.now();
+  }
+
+  protected lockEnds(account: User): string {
+    return new Date(account.lockedUntil!).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+
+  protected async unlock(account: User): Promise<void> {
+    await this.run(
+      account,
+      () => this.api.unlock(account.id),
+      `${account.firstName} can log in again.`,
+    );
   }
 
   protected async enable(account: User): Promise<void> {
-    await this.run(account, () => this.api.enable(this.tab(), account.id), `${account.firstName}’s account is enabled again.`);
+    await this.run(
+      account,
+      () => this.api.enable(this.tab(), account.id),
+      `${account.firstName}’s account is enabled again.`,
+    );
   }
 
   protected async remove(account: User): Promise<void> {
@@ -186,7 +242,12 @@ export class AdminUsers implements OnInit {
       danger: true,
     });
     if (ok) {
-      await this.run(account, () => this.api.remove(this.tab(), account.id), `${account.firstName} was removed.`, true);
+      await this.run(
+        account,
+        () => this.api.remove(this.tab(), account.id),
+        `${account.firstName} was removed.`,
+        true,
+      );
     }
   }
 
@@ -203,8 +264,12 @@ export class AdminUsers implements OnInit {
       const later = new Date();
       later.setFullYear(later.getFullYear() + 1);
       const now = new Date();
-      const upcoming = (await this.taskApi.list(today, later.toLocaleDateString('en-CA')))
-        .filter((task) => task.status === 'ASSIGNED' && task.assignee?.id === account.id && new Date(`${task.date}T${task.startTime}`) > now);
+      const upcoming = (await this.taskApi.list(today, later.toLocaleDateString('en-CA'))).filter(
+        (task) =>
+          task.status === 'ASSIGNED' &&
+          task.assignee?.id === account.id &&
+          new Date(`${task.date}T${task.startTime}`) > now,
+      );
       if (upcoming.length === 0) {
         return ' They have no upcoming tasks.';
       }
@@ -215,13 +280,21 @@ export class AdminUsers implements OnInit {
   }
 
   /** Runs one action on one row, then shows the result and refreshes that row (or drops it if removed). */
-  private async run(account: User, action: () => Promise<User | void>, success: string, removed = false): Promise<void> {
+  private async run(
+    account: User,
+    action: () => Promise<User | void>,
+    success: string,
+    removed = false,
+  ): Promise<void> {
     const kind = this.tab();
     this.busyId.set(account.id);
     try {
       const updated = await action();
       if (removed) {
-        this.accounts.update((all) => ({ ...all, [kind]: all[kind].filter((row) => row.id !== account.id) }));
+        this.accounts.update((all) => ({
+          ...all,
+          [kind]: all[kind].filter((row) => row.id !== account.id),
+        }));
       } else if (updated) {
         this.replace(kind, updated);
       }

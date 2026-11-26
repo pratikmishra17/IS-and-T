@@ -47,7 +47,11 @@ export class TimeDrag implements OnDestroy {
   private preview: HTMLElement | null = null;
 
   protected down(event: PointerEvent): void {
-    if (this.off() || event.button !== 0 || (event.target as Element).closest('[data-task], button, a')) {
+    if (
+      this.off() ||
+      event.button !== 0 ||
+      (event.target as Element).closest('[data-task], button, a')
+    ) {
       return;
     }
     this.anchor = this.current = this.timeAt(event, Math.floor);

@@ -36,6 +36,11 @@ export class Accounts {
     await firstValueFrom(this.http.post(`/api/admin/${kind}/${id}/send-password-link`, null));
   }
 
+  /** Lifts a student's login lock (too many wrong passwords) straight away. */
+  unlock(id: number): Promise<User> {
+    return firstValueFrom(this.http.post<User>(`/api/admin/students/${id}/unlock`, null));
+  }
+
   enable(kind: AccountKind, id: number): Promise<User> {
     return firstValueFrom(this.http.post<User>(`/api/admin/${kind}/${id}/enable`, null));
   }

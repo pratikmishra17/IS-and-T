@@ -19,11 +19,23 @@ export class SettingsApi {
     return firstValueFrom(this.http.get<Settings>('/api/admin/settings'));
   }
 
-  save(digestTime: string, defaultTaskDuration: number, digestRecipientIds: number[]): Promise<Settings> {
-    return firstValueFrom(this.http.put<Settings>('/api/admin/settings', { digestTime, defaultTaskDuration, digestRecipientIds }));
+  save(
+    digestTime: string,
+    defaultTaskDuration: number,
+    digestRecipientIds: number[],
+  ): Promise<Settings> {
+    return firstValueFrom(
+      this.http.put<Settings>('/api/admin/settings', {
+        digestTime,
+        defaultTaskDuration,
+        digestRecipientIds,
+      }),
+    );
   }
 
   sendDigestNow(): Promise<{ sentTo: number }> {
-    return firstValueFrom(this.http.post<{ sentTo: number }>('/api/admin/settings/digest/send-now', null));
+    return firstValueFrom(
+      this.http.post<{ sentTo: number }>('/api/admin/settings/digest/send-now', null),
+    );
   }
 }

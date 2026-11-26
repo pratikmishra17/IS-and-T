@@ -20,7 +20,8 @@ describe('ShiftWeekEditor', () => {
     fixture.componentInstance.shifts.set(shifts);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+    const button = (text: string) =>
+      [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
     const click = (text: string) => {
       button(text).click();
       fixture.detectChanges();
@@ -44,6 +45,21 @@ describe('ShiftWeekEditor', () => {
     expect(page.querySelectorAll('[data-shift]').length).toBe(2);
   });
 
+  it('turns the weekly total red only once it goes over the limit', () => {
+    const atLimit = setUp([
+      { day: 'MONDAY', start: '08:00', end: '18:00' },
+      { day: 'TUESDAY', start: '08:00', end: '18:00' },
+    ]);
+    expect(atLimit.page.textContent).toContain('20 h a week');
+    expect(atLimit.page.querySelector('.over-limit')).toBeNull();
+
+    const over = setUp([
+      { day: 'MONDAY', start: '08:00', end: '18:00' },
+      { day: 'TUESDAY', start: '08:00', end: '19:00' },
+    ]);
+    expect(over.page.querySelector('.over-limit')?.textContent).toContain('21 h');
+  });
+
   it('lists every selected shift, not just the last one, and deletes them together', () => {
     const { fixture, page, click } = setUp([
       { day: 'MONDAY', start: '09:00', end: '12:00' },
@@ -56,10 +72,12 @@ describe('ShiftWeekEditor', () => {
     fixture.detectChanges();
 
     expect(page.textContent).toContain('2 shifts selected');
-    expect(page.querySelectorAll('ul input[type="time"]').length).toBe(4); // start and end for each
+    expect(page.querySelectorAll('ul select').length).toBe(4); // start and end for each
 
     click('Delete selected');
-    expect(fixture.componentInstance.shifts()).toEqual([{ day: 'WEDNESDAY', start: '09:00', end: '12:00' }]);
+    expect(fixture.componentInstance.shifts()).toEqual([
+      { day: 'WEDNESDAY', start: '09:00', end: '12:00' },
+    ]);
   });
 
   it('marks a shift that overlaps a class, and deletes a shift from the keyboard', () => {

@@ -1,10 +1,27 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { AdminCalendar } from '../calendar/calendar';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { errorMessage } from '../../../services/errors';
 import { AdminScheduleApi, PendingRequest, Week } from '../../../services/schedule';
-import { AdminTaskApi, Backorder, STATUS_LABEL, Task, TaskStatus } from '../../../services/tasks';
+import {
+  AdminTaskApi,
+  Backorder,
+  PendingReturn,
+  STATUS_LABEL,
+  Task,
+  TaskStatus,
+} from '../../../services/tasks';
 import { remembered } from '../../../services/remember';
 import { AdminTeamApi, Offer, ShiftChange } from '../../../services/team';
 import { AdminTimeOffApi, TimeOff } from '../../../services/time-off';
@@ -13,16 +30,17 @@ import { StudentSchedulePanel } from '../../../ui/student-schedule-panel';
 import { TaskPanels } from '../../../ui/task-panels';
 import { DayTimeline, NewTaskAt } from '../../../ui/planner/day-timeline';
 import { NewTaskOn, WeekBoard, busyWeekendDays, isWeekend } from '../../../ui/planner/week-board';
+import { AssignNotice } from '../../../ui/assign-notice';
 import { Toasts } from '../../../ui/toast';
 import { PlannerInbox } from './inbox';
 import { TeamRequests } from './team-requests';
 
 type Student = Week['students'][number];
-type View = 'day' | 'week' | 'list' | 'requests' | 'backorders';
-const VIEWS: View[] = ['day', 'week', 'list', 'requests', 'backorders'];
+type View = 'day' | 'week' | 'list' | 'requests' | 'backorders' | 'returns' | 'calendar';
+const VIEWS: View[] = ['day', 'week', 'list', 'requests', 'backorders', 'returns', 'calendar'];
 
 /**
- * Admin portal: "Shifts & tasks" (/admin/planner, called the Planner in the code). The one place
+ * Admin portal: "Shifts & Tasks" (/admin/planner, called the Planner in the code). The one place
  * for schedules and tasks:
  * - Day: one day as a timeline, each student's shifts with their tasks on top;
  * - Week: students × days, with shifts and tasks;
@@ -36,7 +54,18 @@ const VIEWS: View[] = ['day', 'week', 'list', 'requests', 'backorders'];
  */
 @Component({
   selector: 'app-admin-planner',
-  imports: [DatePipe, FormsModule, MonthPicker, StudentSchedulePanel, TaskPanels, DayTimeline, WeekBoard, PlannerInbox, TeamRequests],
+  imports: [
+    DatePipe,
+    FormsModule,
+    AdminCalendar,
+    MonthPicker,
+    StudentSchedulePanel,
+    TaskPanels,
+    DayTimeline,
+    WeekBoard,
+    PlannerInbox,
+    TeamRequests,
+  ],
   templateUrl: './planner.html',
 })
 export class AdminPlanner implements OnInit {
@@ -44,18 +73,35 @@ export class AdminPlanner implements OnInit {
   private readonly taskApi = inject(AdminTaskApi);
   private readonly timeOffApi = inject(AdminTimeOffApi);
   private readonly teamApi = inject(AdminTeamApi);
+  private readonly notice = inject(AssignNotice);
   private readonly toasts = inject(Toasts);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  /** The Day and Week calendars show what's still to do: a task leaves them once it's finished, done or not. */
+  protected readonly calendarTasks = computed(() =>
+    this.tasks().filter((task) => task.status !== 'COMPLETED' && task.status !== 'NOT_COMPLETED'),
+  );
+
   protected readonly schedulePanel = viewChild.required(StudentSchedulePanel);
   protected readonly taskPanels = viewChild.required(TaskPanels);
   private readonly monthArea = viewChild<ElementRef<HTMLElement>>('monthArea');
 
   protected readonly tabs: { id: View; label: string }[] = [
-    { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'list', label: 'Task list' },
-    { id: 'requests', label: 'Student requests' }, { id: 'backorders', label: 'Missing items' },
+    { id: 'day', label: 'Day' },
+    { id: 'week', label: 'Week' },
+    { id: 'list', label: 'Task list' },
+    { id: 'requests', label: 'Student requests' },
+    { id: 'backorders', label: 'Missing items' },
+    { id: 'returns', label: 'Still to return' },
+    { id: 'calendar', label: 'Semester calendar' },
   ];
-  protected readonly statuses: TaskStatus[] = ['UNASSIGNED', 'ASSIGNED', 'COMPLETED', 'NOT_COMPLETED', 'CANCELLED'];
+  protected readonly statuses: TaskStatus[] = [
+    'UNASSIGNED',
+    'ASSIGNED',
+    'COMPLETED',
+    'NOT_COMPLETED',
+    'CANCELLED',
+  ];
   protected readonly today = new Date().toLocaleDateString('en-CA');
 
   /** Remembered, so coming back to the Planner opens the view (and, until the browser closes, the date) you left. */
@@ -75,6 +121,7 @@ export class AdminPlanner implements OnInit {
   protected readonly requests = signal<PendingRequest[]>([]);
   protected readonly timeOff = signal<TimeOff[]>([]);
   protected readonly backorders = signal<Backorder[]>([]);
+  protected readonly pendingReturns = signal<PendingReturn[]>([]);
   protected readonly changes = signal<ShiftChange[]>([]);
   protected readonly offers = signal<Offer[]>([]);
   /** Today's tasks, whatever week is on screen: for the number on the Task list tab. */
@@ -95,11 +142,16 @@ export class AdminPlanner implements OnInit {
   protected readonly dated = computed(() => ['day', 'week', 'list'].includes(this.view()));
   protected readonly isThisWeek = computed(() => this.weekStart() === mondayOf(this.today));
   protected readonly showingToday = computed(() =>
-    this.view() === 'day' ? this.date() === this.today : this.isThisWeek() && !this.focusedDay());
+    this.view() === 'day' ? this.date() === this.today : this.isThisWeek() && !this.focusedDay(),
+  );
 
   protected readonly eyebrow = computed(() => {
     if (this.view() === 'day') {
-      return this.date() === this.today ? 'Today' : this.date() === addDays(this.today, 1) ? 'Tomorrow' : 'Day';
+      return this.date() === this.today
+        ? 'Today'
+        : this.date() === addDays(this.today, 1)
+          ? 'Tomorrow'
+          : 'Day';
     }
     if (this.isThisWeek()) {
       return 'This week';
@@ -114,48 +166,94 @@ export class AdminPlanner implements OnInit {
       return 6;
     }
     const busy = week ? busyWeekendDays(week, this.tasks()) : new Set<string>();
-    return busy.has(addDays(this.weekStart(), 6)) ? 6 : busy.has(addDays(this.weekStart(), 5)) ? 5 : 4;
+    return busy.has(addDays(this.weekStart(), 6))
+      ? 6
+      : busy.has(addDays(this.weekStart(), 5))
+        ? 5
+        : 4;
   });
 
   /** "Tuesday, October 27, 2026" for a day; "Oct 26 – 30, 2026" (Mon–Fri, or to Sunday with the weekend) for a week. */
   protected readonly title = computed(() => {
     if (this.view() === 'day') {
-      return new Date(`${this.date()}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      return new Date(`${this.date()}T12:00:00`).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
     }
     const start = new Date(`${this.weekStart()}T12:00:00`);
     const end = new Date(`${addDays(this.weekStart(), this.lastShownDay())}T12:00:00`);
     const month = (date: Date) => date.toLocaleDateString('en-US', { month: 'short' });
-    const to = start.getMonth() === end.getMonth() ? `${end.getDate()}` : `${month(end)} ${end.getDate()}`;
+    const to =
+      start.getMonth() === end.getMonth() ? `${end.getDate()}` : `${month(end)} ${end.getDate()}`;
     return `${month(start)} ${start.getDate()} – ${to}, ${end.getFullYear()}`;
   });
 
-  protected readonly holiday = computed(() => this.week()?.days.find((day) => day.date === this.date())?.holiday ?? null);
+  protected readonly holiday = computed(
+    () => this.week()?.days.find((day) => day.date === this.date())?.holiday ?? null,
+  );
 
   /** The number on each tab that has one, and what it means (read out by screen readers, shown on hover). */
-  protected readonly counts = computed<Partial<Record<View, { count: number; label: string; alert: boolean }>>>(() => {
-    const leftToday = this.todaysTasks().filter((t) => t.date === this.today && (t.status === 'UNASSIGNED' || t.status === 'ASSIGNED')).length;
-    const waiting = (count: number, what: string) => ({ count, label: `${count} ${what} waiting for you`, alert: count > 0 });
+  protected readonly counts = computed<
+    Partial<Record<View, { count: number; label: string; alert: boolean }>>
+  >(() => {
+    const leftToday = this.todaysTasks().filter(
+      (t) => t.date === this.today && (t.status === 'UNASSIGNED' || t.status === 'ASSIGNED'),
+    ).length;
+    const waiting = (count: number, what: string) => ({
+      count,
+      label: `${count} ${what} waiting for you`,
+      alert: count > 0,
+    });
     return {
-      list: { count: leftToday, label: `${leftToday} ${leftToday === 1 ? 'task' : 'tasks'} left to do today`, alert: false },
-      requests: waiting(this.studentRequests(), this.studentRequests() === 1 ? 'student request' : 'student requests'),
-      backorders: { count: this.backorders().length, label: `${this.backorders().length} missing ${this.backorders().length === 1 ? 'item' : 'items'} for tasks`, alert: this.backorders().length > 0 },
+      list: {
+        count: leftToday,
+        label: `${leftToday} ${leftToday === 1 ? 'task' : 'tasks'} left to do today`,
+        alert: false,
+      },
+      requests: waiting(
+        this.studentRequests(),
+        this.studentRequests() === 1 ? 'student request' : 'student requests',
+      ),
+      returns: {
+        count: this.pendingReturns().length,
+        label: `${this.pendingReturns().length} ${this.pendingReturns().length === 1 ? 'thing' : 'things'} still to come back`,
+        alert: this.pendingReturns().length > 0,
+      },
+      backorders: {
+        count: this.backorders().length,
+        label: `${this.backorders().length} missing ${this.backorders().length === 1 ? 'item' : 'items'} for tasks`,
+        alert: this.backorders().length > 0,
+      },
     };
   });
   /** Time off, shift changes, offers and semester hours, all waiting for an answer. */
-  protected readonly studentRequests = computed(() =>
-    this.timeOff().length + this.requests().length + this.changes().length + this.offers().length);
-  protected readonly listed = computed(() => this.tasks().filter((t) => this.statusFilter() === 'all' || t.status === this.statusFilter()));
+  protected readonly studentRequests = computed(
+    () =>
+      this.timeOff().length + this.requests().length + this.changes().length + this.offers().length,
+  );
+  protected readonly listed = computed(() =>
+    this.tasks().filter((t) => this.statusFilter() === 'all' || t.status === this.statusFilter()),
+  );
 
   /** The colours of a task's status badge. */
   protected statusTone(task: Task): string {
-    return task.status === 'UNASSIGNED' ? 'bg-amber-100 text-amber-900' : task.status === 'COMPLETED' ? 'bg-teal-100 text-teal-900' : 'bg-slate-200 text-slate-700';
+    return task.status === 'UNASSIGNED'
+      ? 'bg-amber-100 text-amber-900'
+      : task.status === 'COMPLETED'
+        ? 'bg-teal-100 text-teal-900'
+        : 'bg-slate-200 text-slate-700';
   }
 
   async ngOnInit(): Promise<void> {
     // A link (?view=…&date=…) wins; otherwise the remembered view and date are used, and shown in the address.
     const params = this.route.snapshot.queryParamMap;
     // Old links to the time-off tab open Student requests, where time off is now.
-    const view = (params.get('view') === 'timeoff' ? 'requests' : params.get('view')) as View | null;
+    const view = (
+      params.get('view') === 'timeoff' ? 'requests' : params.get('view')
+    ) as View | null;
     if (view && VIEWS.includes(view)) {
       this.view.set(view);
     }
@@ -180,8 +278,30 @@ export class AdminPlanner implements OnInit {
   protected async setView(view: View): Promise<void> {
     this.view.set(view);
     this.remember();
+    if (view === 'returns') {
+      await this.loadPendingReturns();
+    }
     if (view === 'backorders') {
       await this.loadCounts(); // the freshest stock numbers
+    }
+  }
+
+  private async loadPendingReturns(): Promise<void> {
+    try {
+      this.pendingReturns.set(await this.taskApi.pendingReturns());
+    } catch {
+      // the tab just shows nothing; the other counts still load
+    }
+  }
+
+  /** It came back: off the list. */
+  protected async markReturned(item: PendingReturn): Promise<void> {
+    try {
+      await this.taskApi.markReturned(item.id);
+      this.pendingReturns.update((items) => items.filter((i) => i.id !== item.id));
+      this.toasts.success(`${item.item} for “${item.taskTitle}” is back.`);
+    } catch (error) {
+      this.toasts.error(errorMessage(error));
     }
   }
 
@@ -256,28 +376,42 @@ export class AdminPlanner implements OnInit {
   }
 
   protected reviewRequest(request: PendingRequest): void {
-    void this.schedulePanel().open(request.studentId, request.studentName, request.semesterId, request.id);
+    void this.schedulePanel().open(
+      request.studentId,
+      request.studentName,
+      request.semesterId,
+      request.id,
+    );
   }
 
   /** "+ New task": on the day being looked at (or today, this week). */
   protected newTask(): void {
-    const date = this.view() === 'day' ? this.date() : this.focusedDay() ?? (this.isThisWeek() ? this.today : this.weekStart());
+    const date =
+      this.view() === 'day'
+        ? this.date()
+        : (this.focusedDay() ?? (this.isThisWeek() ? this.today : this.weekStart()));
     void this.taskPanels().openNew({ date });
   }
 
   /** A time dragged (or clicked) on a day's small timeline on the week board: a task for that student, or nobody yet. */
   protected addTaskOn(at: NewTaskOn): void {
     void this.taskPanels().openNew({
-      date: at.date, startTime: at.startTime, minutes: at.minutes,
-      student: at.student ? { id: at.student.studentId, name: at.student.name } : undefined, unassigned: at.unassigned,
+      date: at.date,
+      startTime: at.startTime,
+      minutes: at.minutes,
+      student: at.student ? { id: at.student.studentId, name: at.student.name } : undefined,
+      unassigned: at.unassigned,
     });
   }
 
   /** The day view: a time dragged (or clicked) in a student's row or the unassigned row. */
   protected addTaskAt(at: NewTaskAt): void {
     void this.taskPanels().openNew({
-      date: this.date(), startTime: at.startTime, minutes: at.minutes,
-      student: at.student ? { id: at.student.studentId, name: at.student.name } : undefined, unassigned: at.unassigned,
+      date: this.date(),
+      startTime: at.startTime,
+      minutes: at.minutes,
+      student: at.student ? { id: at.student.studentId, name: at.student.name } : undefined,
+      unassigned: at.unassigned,
     });
   }
 
@@ -286,10 +420,22 @@ export class AdminPlanner implements OnInit {
    * Anyone can be given a task; if they aren't on shift then, or are busy, it's still done and a
    * warning says so.
    */
-  protected async moveTask(task: Task, student: { studentId: number; name: string } | null): Promise<void> {
+  protected async moveTask(
+    task: Task,
+    student: { studentId: number; name: string } | null,
+  ): Promise<void> {
+    // Giving it to someone: ask who should be emailed first (Cancel leaves the task where it was).
+    const notify = student ? await this.notice.ask(task.title, student.name) : undefined;
+    if (notify === null) {
+      return;
+    }
     try {
-      const saved = await this.taskApi.assign(task.id, student?.studentId ?? null);
-      this.toasts.success(student ? `“${task.title}” is now ${student.name}’s.` : `“${task.title}” is unassigned now.`);
+      const saved = await this.taskApi.assign(task.id, student?.studentId ?? null, notify);
+      this.toasts.success(
+        student
+          ? `“${task.title}” is now ${student.name}’s.`
+          : `“${task.title}” is unassigned now.`,
+      );
       saved.warnings.forEach((warning) => this.toasts.warning(warning));
       await this.refresh(saved.result);
     } catch (error) {
@@ -318,7 +464,11 @@ export class AdminPlanner implements OnInit {
       clearTimeout(this.highlightTimer);
       this.highlightTimer = setTimeout(() => this.highlight.set(null), 6000);
       // After the board has redrawn, bring the task into view.
-      setTimeout(() => document.querySelector(`[data-task="${task.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }));
+      setTimeout(() =>
+        document
+          .querySelector(`[data-task="${task.id}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }),
+      );
     }
   }
 
@@ -342,7 +492,10 @@ export class AdminPlanner implements OnInit {
       return;
     }
     try {
-      const [schedule, tasks] = await Promise.all([this.scheduleApi.week(week), this.taskApi.list(week, addDays(week, 6))]);
+      const [schedule, tasks] = await Promise.all([
+        this.scheduleApi.week(week),
+        this.taskApi.list(week, addDays(week, 6)),
+      ]);
       if (week === this.weekStart()) {
         this.week.set(schedule);
         this.tasks.set(tasks);
@@ -355,10 +508,15 @@ export class AdminPlanner implements OnInit {
 
   /** What the tab numbers count: requests and time off to answer, missing items, and today's tasks. */
   private async loadCounts(): Promise<void> {
+    void this.loadPendingReturns();
     try {
       const [requests, timeOff, backorders, today, changes, offers] = await Promise.all([
-        this.scheduleApi.requests(), this.timeOffApi.pending(), this.taskApi.backorders(), this.taskApi.list(this.today, this.today),
-        this.teamApi.changes(), this.teamApi.offers(),
+        this.scheduleApi.requests(),
+        this.timeOffApi.pending(),
+        this.taskApi.backorders(),
+        this.taskApi.list(this.today, this.today),
+        this.teamApi.changes(),
+        this.teamApi.offers(),
       ]);
       this.changes.set(changes);
       this.offers.set(offers);
@@ -374,8 +532,12 @@ export class AdminPlanner implements OnInit {
   /** Keeps the view and date in the address bar, without adding to the browser's history. */
   private remember(): void {
     void this.router.navigate([], {
-      relativeTo: this.route, replaceUrl: true,
-      queryParams: { view: this.view() === 'week' ? null : this.view(), date: this.date() === this.today ? null : this.date() },
+      relativeTo: this.route,
+      replaceUrl: true,
+      queryParams: {
+        view: this.view() === 'week' ? null : this.view(),
+        date: this.date() === this.today ? null : this.date(),
+      },
     });
   }
 }

@@ -9,7 +9,9 @@ import { Auth } from '../../services/auth';
  */
 @Component({
   selector: 'app-logout',
-  template: `<p class="py-12 text-center text-sm text-slate-600" role="status">Logging you out…</p>`,
+  template: `<p class="py-12 text-center text-sm text-slate-600" role="status">
+    Logging you out…
+  </p>`,
 })
 export class Logout implements OnInit {
   private readonly auth = inject(Auth);
@@ -20,6 +22,9 @@ export class Logout implements OnInit {
     if (this.auth.isLoggedIn()) {
       await this.auth.endSession(); // never fails: if the server already ended it, it's just forgotten here
     }
-    await this.router.navigate([admin ? '/admin/login' : '/login'], { queryParams: { ended: 'out' }, replaceUrl: true });
+    await this.router.navigate([admin ? '/admin/login' : '/login'], {
+      queryParams: { ended: 'out' },
+      replaceUrl: true,
+    });
   }
 }

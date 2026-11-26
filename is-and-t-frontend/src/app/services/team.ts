@@ -1,3 +1,7 @@
+/**
+ * The Tasks & Team page data: task access levels, offers to take a task, shift change requests,
+ * and the student versions of the task, inventory and settings APIs (see the providers note below).
+ */
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -5,7 +9,7 @@ import { User } from './auth';
 import { InventoryApi, Item, StorageLocation } from './inventory';
 import { Week } from './schedule';
 import { Settings, SettingsApi } from './settings';
-import { AdminTaskApi, Candidate, Task, TaskEvent, TaskRequest } from './tasks';
+import { AdminTaskApi, Candidate, Task, TaskEvent, TaskRequest, TaskDetail } from './tasks';
 import { Saved } from './schedule';
 
 /** What a student may do with the team's tasks (set by an admin on the Users page). Each level adds to the one before. */
@@ -71,6 +75,10 @@ export interface ShiftChange {
   submittedAt: string;
   reviewedAt: string | null;
   reviewNote: string | null;
+  /** While waiting: what the student's week would add up to if approved. */
+  weekHoursAfter?: number | null;
+  /** While waiting: the semester's weekly hour limit. */
+  weeklyHourLimit?: number | null;
 }
 
 /** Student portal: the Team page. Everyone's shifts and tasks; the rest depends on the student's access. */
@@ -90,8 +98,8 @@ export class TeamApi {
     return firstValueFrom(this.http.get<Task[]>('/api/me/team/tasks', { params: { from, to } }));
   }
 
-  detail(id: number): Promise<{ task: Task; history: TaskEvent[] }> {
-    return firstValueFrom(this.http.get<{ task: Task; history: TaskEvent[] }>(`/api/me/team/tasks/${id}`));
+  detail(id: number): Promise<TaskDetail> {
+    return firstValueFrom(this.http.get<TaskDetail>(`/api/me/team/tasks/${id}`));
   }
 
   offer(id: number, note: string): Promise<OfferResult> {
@@ -106,12 +114,25 @@ export class TeamApi {
     return firstValueFrom(this.http.post<Offer>(`/api/me/team/offers/${id}/withdraw`, null));
   }
 
-  complete(id: number, notes: string): Promise<Task> {
-    return firstValueFrom(this.http.post<Task>(`/api/me/team/tasks/${id}/complete`, { notes, used: null }));
+  /**
+   * stillToReturn: things that haven't come back yet ("Old laptop", "Old PC"...), if any.
+   * used: planned item id → how many were really used, for items not fully used; the rest is owed.
+   */
+  complete(
+    id: number,
+    notes: string,
+    stillToReturn: string[] = [],
+    used: Record<number, number> | null = null,
+  ): Promise<Task> {
+    return firstValueFrom(
+      this.http.post<Task>(`/api/me/team/tasks/${id}/complete`, { notes, used, stillToReturn }),
+    );
   }
 
   notCompleted(id: number, notes: string): Promise<Task> {
-    return firstValueFrom(this.http.post<Task>(`/api/me/team/tasks/${id}/not-completed`, { notes, used: null }));
+    return firstValueFrom(
+      this.http.post<Task>(`/api/me/team/tasks/${id}/not-completed`, { notes, used: null }),
+    );
   }
 
   // Shift change requests
@@ -119,12 +140,19 @@ export class TeamApi {
     return firstValueFrom(this.http.get<ShiftChange[]>('/api/me/schedule/changes'));
   }
 
-  requestChange(change: { scope: ChangeScope; date: string; hours: Hours[]; note: string }): Promise<ShiftChange> {
+  requestChange(change: {
+    scope: ChangeScope;
+    date: string;
+    hours: Hours[];
+    note: string;
+  }): Promise<ShiftChange> {
     return firstValueFrom(this.http.post<ShiftChange>('/api/me/schedule/changes', change));
   }
 
   withdrawChange(id: number): Promise<ShiftChange> {
-    return firstValueFrom(this.http.post<ShiftChange>(`/api/me/schedule/changes/${id}/withdraw`, null));
+    return firstValueFrom(
+      this.http.post<ShiftChange>(`/api/me/schedule/changes/${id}/withdraw`, null),
+    );
   }
 }
 
@@ -143,14 +171,16 @@ export class TeamTaskApi extends AdminTaskApi {
     return firstValueFrom(this.client.get<Task[]>(this.base, { params: { from, to } }));
   }
 
-  override detail(id: number): Promise<{ task: Task; history: TaskEvent[] }> {
-    return firstValueFrom(this.client.get<{ task: Task; history: TaskEvent[] }>(`${this.base}/${id}`));
+  override detail(id: number): Promise<TaskDetail> {
+    return firstValueFrom(this.client.get<TaskDetail>(`${this.base}/${id}`));
   }
 
   override save(request: TaskRequest, id?: number): Promise<Saved<Task>> {
-    return firstValueFrom(id
-      ? this.client.put<Saved<Task>>(`${this.base}/${id}`, request)
-      : this.client.post<Saved<Task>>(this.base, request));
+    return firstValueFrom(
+      id
+        ? this.client.put<Saved<Task>>(`${this.base}/${id}`, request)
+        : this.client.post<Saved<Task>>(this.base, request),
+    );
   }
 
   override cancel(id: number): Promise<Task> {
@@ -162,11 +192,25 @@ export class TeamTaskApi extends AdminTaskApi {
   }
 
   override availability(date: string, start: string, minutes: number): Promise<Candidate[]> {
-    return firstValueFrom(this.client.get<Candidate[]>(`${this.base}/availability`, { params: { date, start, minutes } }));
+    return firstValueFrom(
+      this.client.get<Candidate[]>(`${this.base}/availability`, {
+        params: { date, start, minutes },
+      }),
+    );
   }
 
-  override assign(id: number, studentId: number | null): Promise<Saved<Task>> {
-    return firstValueFrom(this.client.post<Saved<Task>>(`${this.base}/${id}/assign`, { studentId }));
+  override assign(
+    id: number,
+    studentId: number | null,
+    notify?: { student: boolean; admins: boolean },
+  ): Promise<Saved<Task>> {
+    return firstValueFrom(
+      this.client.post<Saved<Task>>(`${this.base}/${id}/assign`, {
+        studentId,
+        notifyStudent: notify?.student ?? null,
+        notifyAdmins: notify?.admins ?? null,
+      }),
+    );
   }
 }
 
@@ -189,7 +233,9 @@ export class TeamSettingsApi extends SettingsApi {
 
   /** Only what the task form needs: the default length of a new task. */
   override async get(): Promise<Settings> {
-    const defaults = await firstValueFrom(this.client.get<{ defaultTaskDuration: number }>('/api/me/team/task-defaults'));
+    const defaults = await firstValueFrom(
+      this.client.get<{ defaultTaskDuration: number }>('/api/me/team/task-defaults'),
+    );
     return { digestTime: '', defaultTaskDuration: defaults.defaultTaskDuration, admins: [] };
   }
 }
@@ -204,7 +250,9 @@ export class AdminTeamApi {
   }
 
   answerOffer(id: number, accept: boolean): Promise<Offer> {
-    return firstValueFrom(this.http.post<Offer>(`/api/admin/task-offers/${id}/${accept ? 'accept' : 'decline'}`, null));
+    return firstValueFrom(
+      this.http.post<Offer>(`/api/admin/task-offers/${id}/${accept ? 'accept' : 'decline'}`, null),
+    );
   }
 
   changes(): Promise<ShiftChange[]> {
@@ -212,10 +260,17 @@ export class AdminTeamApi {
   }
 
   answerChange(id: number, approve: boolean, note: string): Promise<ShiftChange> {
-    return firstValueFrom(this.http.post<ShiftChange>(`/api/admin/schedule/changes/${id}/${approve ? 'approve' : 'decline'}`, { note }));
+    return firstValueFrom(
+      this.http.post<ShiftChange>(
+        `/api/admin/schedule/changes/${id}/${approve ? 'approve' : 'decline'}`,
+        { note },
+      ),
+    );
   }
 
   setTaskAccess(studentId: number, access: TaskAccess): Promise<User> {
-    return firstValueFrom(this.http.put<User>(`/api/admin/students/${studentId}/task-access`, { access }));
+    return firstValueFrom(
+      this.http.put<User>(`/api/admin/students/${studentId}/task-access`, { access }),
+    );
   }
 }

@@ -1,4 +1,13 @@
-import { Directive, ElementRef, Injectable, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Directive,
+  ElementRef,
+  Injectable,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Task } from '../services/tasks';
 
 /**
@@ -66,6 +75,10 @@ export class TaskDrop {
   /** Who gets a task dropped here: a student's id, or null for nobody (the Unassigned row). */
   readonly target = input.required<number | null>({ alias: 'appTaskDrop' });
   readonly taskDropped = output<Task>();
+  /** True: nothing may be dropped here (a row the person looking may not give tasks to). */
+  readonly off = input(false, { alias: 'appTaskDropOff' });
+  /** Only tasks nobody has may be dropped here (a student taking a task onto their own row). */
+  readonly onlyUnassigned = input(false, { alias: 'appTaskDropOnlyUnassigned' });
 
   private readonly dragging = inject(TaskDragging);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -74,7 +87,12 @@ export class TaskDrop {
   /** A task is being dragged, and dropping it here would change who has it. */
   protected readonly accepts = computed(() => {
     const task = this.dragging.task();
-    return task !== null && (task.assignee?.id ?? null) !== this.target();
+    return (
+      task !== null &&
+      !this.off() &&
+      (!this.onlyUnassigned() || task.status === 'UNASSIGNED') &&
+      (task.assignee?.id ?? null) !== this.target()
+    );
   });
 
   protected dragOver(event: DragEvent): void {

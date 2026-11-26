@@ -25,18 +25,33 @@ export interface Supply {
 
 /** Offered as one-click choices and while typing; anything else can be typed too. */
 export const SUPPLY_SUGGESTIONS = [
-  'Ultrawide', 'Dual Monitors', 'Dual Monitors (Both C-type)', 'Dual Monitors (Both Non C-type)',
-  'Single Monitor (C-type)', 'Single Monitor (Non C-type)', 'Macbook', '14" Laptop', '15" Laptop',
-  '16" Laptop', '17" Laptop', 'Keyboard', 'Mouse', 'Webcam',
+  'Ultrawide',
+  'Dual Monitors',
+  'Dual Monitors (Both C-type)',
+  'Dual Monitors (Both Non C-type)',
+  'Single Monitor (C-type)',
+  'Single Monitor (Non C-type)',
+  'Macbook',
+  '14" Laptop',
+  '15" Laptop',
+  '16" Laptop',
+  '17" Laptop',
+  'Keyboard',
+  'Mouse',
+  'Webcam',
 ];
 
 /** The colour a task is drawn in (task-card / task-tick classes in styles.css), by status. */
 export function taskTone(status: TaskStatus): string {
   switch (status) {
-    case 'UNASSIGNED': return 'is-unassigned';
-    case 'COMPLETED': return 'is-done';
-    case 'ASSIGNED': return 'is-assigned';
-    default: return 'is-closed';
+    case 'UNASSIGNED':
+      return 'is-unassigned';
+    case 'COMPLETED':
+      return 'is-done';
+    case 'ASSIGNED':
+      return 'is-assigned';
+    default:
+      return 'is-closed';
   }
 }
 
@@ -88,11 +103,24 @@ export interface TaskRequest {
   parentTaskId: number | null;
 }
 
+/** Who made a task, and whether they did it as an admin or a user. */
+export interface CreatedBy {
+  name: string;
+  role: 'ADMIN' | 'USER';
+}
+
 export interface TaskEvent {
   type: string;
   actor: string;
   detail: string | null;
   occurredAt: string;
+}
+
+/** A task with its history and who created it. */
+export interface TaskDetail {
+  task: Task;
+  history: TaskEvent[];
+  createdBy?: CreatedBy | null;
 }
 
 export interface Candidate {
@@ -102,6 +130,19 @@ export interface Candidate {
   eligible: boolean;
   /** Why not, when not eligible: "not on shift for the whole time", "has another task then"… */
   note: string | null;
+}
+
+/** Something still to come back after a task was done, until an admin marks it returned. */
+export interface PendingReturn {
+  id: number;
+  item: string;
+  taskId: number;
+  taskTitle: string;
+  date: string;
+  location: string;
+  employeeName: string | null;
+  doneBy: string | null;
+  since: string;
 }
 
 export interface Backorder {
@@ -122,7 +163,11 @@ export interface MyTasks {
 }
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
-  UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed', NOT_COMPLETED: 'Not completed', CANCELLED: 'Cancelled',
+  UNASSIGNED: 'Unassigned',
+  ASSIGNED: 'Assigned',
+  COMPLETED: 'Completed',
+  NOT_COMPLETED: 'Not completed',
+  CANCELLED: 'Cancelled',
 };
 
 /** Admin portal: tasks. */
@@ -134,14 +179,16 @@ export class AdminTaskApi {
     return firstValueFrom(this.http.get<Task[]>('/api/admin/tasks', { params: { from, to } }));
   }
 
-  detail(id: number): Promise<{ task: Task; history: TaskEvent[] }> {
-    return firstValueFrom(this.http.get<{ task: Task; history: TaskEvent[] }>(`/api/admin/tasks/${id}`));
+  detail(id: number): Promise<TaskDetail> {
+    return firstValueFrom(this.http.get<TaskDetail>(`/api/admin/tasks/${id}`));
   }
 
   save(request: TaskRequest, id?: number): Promise<Saved<Task>> {
-    return firstValueFrom(id
-      ? this.http.put<Saved<Task>>(`/api/admin/tasks/${id}`, request)
-      : this.http.post<Saved<Task>>('/api/admin/tasks', request));
+    return firstValueFrom(
+      id
+        ? this.http.put<Saved<Task>>(`/api/admin/tasks/${id}`, request)
+        : this.http.post<Saved<Task>>('/api/admin/tasks', request),
+    );
   }
 
   cancel(id: number): Promise<Task> {
@@ -154,15 +201,41 @@ export class AdminTaskApi {
 
   /** Who'd be free for a task being written: every active student, with why not if not. */
   availability(date: string, start: string, minutes: number): Promise<Candidate[]> {
-    return firstValueFrom(this.http.get<Candidate[]>('/api/admin/tasks/availability', { params: { date, start, minutes } }));
+    return firstValueFrom(
+      this.http.get<Candidate[]>('/api/admin/tasks/availability', {
+        params: { date, start, minutes },
+      }),
+    );
   }
 
-  assign(id: number, studentId: number | null): Promise<Saved<Task>> {
-    return firstValueFrom(this.http.post<Saved<Task>>(`/api/admin/tasks/${id}/assign`, { studentId }));
+  /** notify: who gets an email (default: the student, not the admins). */
+  assign(
+    id: number,
+    studentId: number | null,
+    notify?: { student: boolean; admins: boolean },
+  ): Promise<Saved<Task>> {
+    return firstValueFrom(
+      this.http.post<Saved<Task>>(`/api/admin/tasks/${id}/assign`, {
+        studentId,
+        notifyStudent: notify?.student ?? null,
+        notifyAdmins: notify?.admins ?? null,
+      }),
+    );
   }
 
   backorders(): Promise<Backorder[]> {
     return firstValueFrom(this.http.get<Backorder[]>('/api/admin/tasks/backorders'));
+  }
+
+  /** Things finished tasks are still waiting to get back (an old laptop, an old PC...). */
+  pendingReturns(): Promise<PendingReturn[]> {
+    return firstValueFrom(this.http.get<PendingReturn[]>('/api/admin/tasks/pending-returns'));
+  }
+
+  markReturned(id: number): Promise<PendingReturn> {
+    return firstValueFrom(
+      this.http.post<PendingReturn>(`/api/admin/tasks/pending-returns/${id}/returned`, null),
+    );
   }
 }
 
@@ -184,7 +257,9 @@ export class MyTaskApi {
   }
 
   colleagues(id: number): Promise<{ id: number; name: string }[]> {
-    return firstValueFrom(this.http.get<{ id: number; name: string }[]>(`/api/me/tasks/${id}/colleagues`));
+    return firstValueFrom(
+      this.http.get<{ id: number; name: string }[]>(`/api/me/tasks/${id}/colleagues`),
+    );
   }
 
   handOff(id: number, studentId: number): Promise<Task> {

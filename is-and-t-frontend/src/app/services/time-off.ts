@@ -30,8 +30,15 @@ export class MyTimeOffApi {
     return firstValueFrom(this.http.get<TimeOff[]>('/api/me/time-off'));
   }
 
-  request(date: string, start: string | null, end: string | null, reason: string): Promise<TimeOff> {
-    return firstValueFrom(this.http.post<TimeOff>('/api/me/time-off', { date, start, end, reason }));
+  request(
+    date: string,
+    start: string | null,
+    end: string | null,
+    reason: string,
+  ): Promise<TimeOff> {
+    return firstValueFrom(
+      this.http.post<TimeOff>('/api/me/time-off', { date, start, end, reason }),
+    );
   }
 
   withdraw(id: number): Promise<TimeOff> {
@@ -54,7 +61,9 @@ export class AdminTimeOffApi {
 
   /** The warnings say where each affected task went, and which ones nobody could take. */
   approve(id: number, note: string): Promise<Saved<TimeOff>> {
-    return firstValueFrom(this.http.post<Saved<TimeOff>>(`/api/admin/time-off/${id}/approve`, { note }));
+    return firstValueFrom(
+      this.http.post<Saved<TimeOff>>(`/api/admin/time-off/${id}/approve`, { note }),
+    );
   }
 
   decline(id: number, note: string): Promise<TimeOff> {

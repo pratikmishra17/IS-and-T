@@ -2,6 +2,30 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+/** Where a kind of item goes in every list: computers, monitors, keyboards, mice, webcams, then the rest. */
+const STOCK_ORDER = [
+  /\b(pcs?|desktops?|laptops?|macbooks?|notebooks?)\b/,
+  /monitor|ultrawide|display/,
+  /keyboard/,
+  /\b(mouse|mice)\b/,
+  /webcam/,
+];
+
+function stockRank(name: string): number {
+  const rank = STOCK_ORDER.findIndex((kind) => kind.test(name.toLowerCase()));
+  return rank === -1 ? STOCK_ORDER.length : rank;
+}
+
+/** A copy of the list in stock order; items of the same kind keep the order they came in. */
+export function inStockOrder<T>(items: readonly T[], nameOf: (item: T) => string): T[] {
+  return [...items].sort((a, b) => stockRank(nameOf(a)) - stockRank(nameOf(b)));
+}
+
+/** A task's planned items in stock order. */
+export function plannedInOrder<T extends { itemName: string }>(items: readonly T[]): T[] {
+  return inStockOrder(items, (item) => item.itemName);
+}
+
 export interface Category {
   id: number;
   name: string;
@@ -82,9 +106,11 @@ export class InventoryApi {
   }
 
   saveCategory(name: string, id?: number): Promise<Category> {
-    return firstValueFrom(id
-      ? this.http.put<Category>(`${BASE}/categories/${id}`, { name })
-      : this.http.post<Category>(`${BASE}/categories`, { name }));
+    return firstValueFrom(
+      id
+        ? this.http.put<Category>(`${BASE}/categories/${id}`, { name })
+        : this.http.post<Category>(`${BASE}/categories`, { name }),
+    );
   }
 
   async deleteCategory(id: number): Promise<void> {
@@ -96,9 +122,11 @@ export class InventoryApi {
   }
 
   saveLocation(details: LocationDetails, id?: number): Promise<StorageLocation> {
-    return firstValueFrom(id
-      ? this.http.put<StorageLocation>(`${BASE}/locations/${id}`, details)
-      : this.http.post<StorageLocation>(`${BASE}/locations`, details));
+    return firstValueFrom(
+      id
+        ? this.http.put<StorageLocation>(`${BASE}/locations/${id}`, details)
+        : this.http.post<StorageLocation>(`${BASE}/locations`, details),
+    );
   }
 
   async deleteLocation(id: number): Promise<void> {
@@ -110,21 +138,41 @@ export class InventoryApi {
   }
 
   saveItem(details: ItemDetails, id?: number): Promise<Item> {
-    return firstValueFrom(id
-      ? this.http.put<Item>(`${BASE}/items/${id}`, details)
-      : this.http.post<Item>(`${BASE}/items`, details));
+    return firstValueFrom(
+      id
+        ? this.http.put<Item>(`${BASE}/items/${id}`, details)
+        : this.http.post<Item>(`${BASE}/items`, details),
+    );
   }
 
   setArchived(id: number, archived: boolean): Promise<Item> {
-    return firstValueFrom(this.http.post<Item>(`${BASE}/items/${id}/${archived ? 'archive' : 'restore'}`, null));
+    return firstValueFrom(
+      this.http.post<Item>(`${BASE}/items/${id}/${archived ? 'archive' : 'restore'}`, null),
+    );
   }
 
   async deleteItem(id: number): Promise<void> {
     await firstValueFrom(this.http.delete(`${BASE}/items/${id}`));
   }
 
-  adjustStock(itemId: number, locationId: number, type: AdjustmentType, quantity: number, note: string, toLocationId?: number | null): Promise<Item> {
-    return firstValueFrom(this.http.post<Item>(`${BASE}/stock`, { itemId, locationId, type, quantity, note, toLocationId: toLocationId ?? null }));
+  adjustStock(
+    itemId: number,
+    locationId: number,
+    type: AdjustmentType,
+    quantity: number,
+    note: string,
+    toLocationId?: number | null,
+  ): Promise<Item> {
+    return firstValueFrom(
+      this.http.post<Item>(`${BASE}/stock`, {
+        itemId,
+        locationId,
+        type,
+        quantity,
+        note,
+        toLocationId: toLocationId ?? null,
+      }),
+    );
   }
 
   /** Newest first; for one item when itemId is given. */

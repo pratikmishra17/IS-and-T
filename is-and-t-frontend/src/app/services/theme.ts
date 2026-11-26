@@ -5,8 +5,16 @@ const STORAGE_KEY = 'isandt.theme';
 
 /** Elements with a pointer-following glass light (see "Liquid-glass hover" in styles.css). */
 const GLASS_SELECTOR = [
-  'button', 'a[href]', 'summary', '[role="button"]', '[role="tab"]', '.glass-hover', '.glass-panel',
-  'div[class*="rounded-"][class*="bg-white/"]', 'section[class*="rounded-"][class*="bg-white/"]', 'li[class*="rounded-"][class*="bg-white/"]',
+  'button',
+  'a[href]',
+  'summary',
+  '[role="button"]',
+  '[role="tab"]',
+  '.glass-hover',
+  '.glass-panel',
+  'div[class*="rounded-"][class*="bg-white/"]',
+  'section[class*="rounded-"][class*="bg-white/"]',
+  'li[class*="rounded-"][class*="bg-white/"]',
 ].join(', ');
 
 /**
@@ -52,22 +60,29 @@ export class Theme {
     // element under it) up to date, at most once per frame.
     let frame = 0;
     let latest: PointerEvent | null = null;
-    this.document.addEventListener('pointermove', (event) => {
-      latest = event;
-      if (!frame) {
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          // The button under the pointer, and the card and panel around it, each get their own position.
-          let target = latest?.target instanceof Element ? latest.target.closest<HTMLElement>(GLASS_SELECTOR) : null;
-          for (let depth = 0; target && latest && depth < 4; depth++) {
-            const box = target.getBoundingClientRect();
-            target.style.setProperty('--mx', `${latest.clientX - box.left}px`);
-            target.style.setProperty('--my', `${latest.clientY - box.top}px`);
-            target = target.parentElement?.closest<HTMLElement>(GLASS_SELECTOR) ?? null;
-          }
-        });
-      }
-    }, { passive: true });
+    this.document.addEventListener(
+      'pointermove',
+      (event) => {
+        latest = event;
+        if (!frame) {
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            // The button under the pointer, and the card and panel around it, each get their own position.
+            let target =
+              latest?.target instanceof Element
+                ? latest.target.closest<HTMLElement>(GLASS_SELECTOR)
+                : null;
+            for (let depth = 0; target && latest && depth < 4; depth++) {
+              const box = target.getBoundingClientRect();
+              target.style.setProperty('--mx', `${latest.clientX - box.left}px`);
+              target.style.setProperty('--my', `${latest.clientY - box.top}px`);
+              target = target.parentElement?.closest<HTMLElement>(GLASS_SELECTOR) ?? null;
+            }
+          });
+        }
+      },
+      { passive: true },
+    );
   }
 
   private apply(dark: boolean, remember: boolean): void {

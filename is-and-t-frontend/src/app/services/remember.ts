@@ -10,7 +10,11 @@ import { WritableSignal, effect, signal } from '@angular/core';
  * - `allowed` rejects saved values that are no longer valid (a tab that was renamed, say).
  * - Must be created where inject() works (a component's fields), because it uses effect().
  */
-export function remembered<T>(key: string, initial: T, options: { session?: boolean; allowed?: readonly T[] } = {}): WritableSignal<T> {
+export function remembered<T>(
+  key: string,
+  initial: T,
+  options: { session?: boolean; allowed?: readonly T[] } = {},
+): WritableSignal<T> {
   const storageKey = `isandt.${key}`;
   const storage = (): Storage | null => {
     try {

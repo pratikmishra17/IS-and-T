@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivityEntry, ActivityWho, AdminActivityApi } from '../../../services/activity';
 import { errorMessage } from '../../../services/errors';
@@ -28,7 +37,9 @@ export class AdminActivity implements OnInit, OnDestroy {
   private readonly toasts = inject(Toasts);
 
   protected readonly search = remembered('activity.search', '', { session: true });
-  protected readonly who = remembered<ActivityWho>('activity.who', 'all', { allowed: ['all', 'admins', 'students', 'nobody'] });
+  protected readonly who = remembered<ActivityWho>('activity.who', 'all', {
+    allowed: ['all', 'admins', 'students', 'nobody'],
+  });
   protected readonly failedOnly = remembered('activity.failed', false);
 
   protected readonly entries = signal<ActivityEntry[]>([]);
@@ -89,7 +100,12 @@ export class AdminActivity implements OnInit, OnDestroy {
     const request = ++this.request;
     this.loading.set(true);
     try {
-      const found = await this.api.list({ q: this.search(), who: this.who(), failed: this.failedOnly(), page: 0 });
+      const found = await this.api.list({
+        q: this.search(),
+        who: this.who(),
+        failed: this.failedOnly(),
+        page: 0,
+      });
       if (request === this.request) {
         this.page = 0;
         this.entries.set(found.items);
@@ -109,7 +125,12 @@ export class AdminActivity implements OnInit, OnDestroy {
     const request = this.request;
     this.loadingMore.set(true);
     try {
-      const found = await this.api.list({ q: this.search(), who: this.who(), failed: this.failedOnly(), page: this.page + 1 });
+      const found = await this.api.list({
+        q: this.search(),
+        who: this.who(),
+        failed: this.failedOnly(),
+        page: this.page + 1,
+      });
       if (request === this.request) {
         this.page++;
         this.entries.update((entries) => [...entries, ...found.items]);
@@ -133,7 +154,11 @@ export class AdminActivity implements OnInit, OnDestroy {
   }
 
   protected roleLabel(entry: ActivityEntry): string {
-    return entry.role === 'ADMIN' ? 'Admin' : entry.role === 'STUDENT' ? 'Student' : 'Not logged in';
+    return entry.role === 'ADMIN'
+      ? 'Admin'
+      : entry.role === 'STUDENT'
+        ? 'Student'
+        : 'Not logged in';
   }
 }
 
@@ -150,6 +175,9 @@ function dayLabel(day: string): string {
   }
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year, month - 1, date).toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', ...(year !== today.getFullYear() ? { year: 'numeric' } : {}),
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    ...(year !== today.getFullYear() ? { year: 'numeric' } : {}),
   });
 }
