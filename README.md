@@ -141,20 +141,24 @@ app at startup with a message saying which column is wrong.
 ```
 docs/
   PLAN.md                 requirements, decisions, build phases and progress
+  TEST_PLAN.md            hands-on test scenarios and what they found
   db-roles.sql            optional: limited database users for the app
+  final-report/           final project report (.docx and .pdf)
+  developer-guide/        developer's guide (.docx and .pdf)
+  user-manual/            user manual (.docx and .pdf) and its screenshots
+  standards/              coding standards (Spring Boot, Angular, PostgreSQL) and the architecture
+  status-reports/         bi-weekly status reports
 is-and-t-backend/         Spring Boot API (/api/...)
   src/main/java/com/isandt/backend/
-    auth/                 login, sessions, password links, security rules
-    user/                 students and admins
-    calendar/             semesters and holidays
-    schedule/             weekly schedules, shifts, extra shifts and days off
-    task/                 tasks: creating, assigning, claiming, completing
-    timeoff/              time-off requests and reassigning affected tasks
-    inventory/            catalog, stock per room, reservations
-    portal/               the student portal's "my day" and calendar feed
-    settings/             app settings and the daily digest email
-    notification/         sending email
-    common/               shared configuration, errors, web helpers
+    controller/           REST endpoints, one file per resource (TaskController, ScheduleController, ...)
+    service/              business rules, one file per resource (TaskServices holds AdminTaskService,
+                          TaskAssigner, TaskEmails, ...; the list of parts is at the top of each file)
+    repo/Repositories     every Spring Data repository, one nested interface per entity
+    entity/               database tables as classes, each with its own enums (Task.TaskStatus, ...)
+    dto/                  request/response records, one <Feature>Dtos file per feature
+    config/               SecurityConfig, AppConfig (clock, jobs, email, repositories), DevData
+    exception/            ApiExceptionHandler: the custom errors and the handler that turns them into JSON
+    util/Utils            small helpers: dates, task text, calendar (.ics) files
   src/main/resources/
     application*.properties   settings (dev and prod profiles)
     db/migration/             Flyway migration scripts
@@ -165,6 +169,13 @@ is-and-t-frontend/        Angular app
     services/             talking to the API, login state, route guards
     ui/                   shared dialogs, toasts, side panel, session timer
 ```
+
+**Following a request through the code.** Take "an admin creates a task": the Angular page
+`pages/admin/planner` opens the form in `ui/task-panels.ts`, which calls `AdminTaskApi.save()` in
+`services/tasks.ts`. That sends `POST /api/admin/tasks`, handled by `TaskController.create()`, which
+calls `AdminTaskService.create()`. The service checks the rules, saves through `TaskRepository` and
+returns a `TaskDtos.TaskResponse`. Every feature follows the same path: page → Angular service →
+controller → service → repository.
 
 ## Production
 

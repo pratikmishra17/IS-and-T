@@ -171,7 +171,7 @@ Dates and times: task times are stored as exact instants; shifts are a weekday p
 | **All pages render in the browser, not on the Angular server** | Pages depend on who is logged in, which the server can't know when prerendering. Server rendering mainly helps search engines and first load, neither of which matters for an internal tool. |
 | **Email behind an interface**: Gmail SMTP when `GMAIL_APP_PASSWORD` is set, console otherwise (`EmailConfig`) | Business code never changes when the sending method does; anyone without the sending account's credentials can still run the app. |
 | **Spring profiles** `dev` (seed data, console email) and later `prod` | A fresh clone works immediately. |
-| **Packages by feature**: `auth`, `user`, `calendar`, `schedule`, `task`, `inventory`, `notification`, `common` | Each feature has its own entities, repositories, services, controllers and DTOs. |
+| **Packages by layer**: `controller`, `service`, `repo`, `entity`, `dto`, `config`, `exception`, `util` | One controller per resource (tasks, schedules, users...), request/response records grouped in one `<Feature>Dtos` file per feature. Changed from packages by feature in Nov 2026 to match the standard Spring Boot layout. |
 | **DTOs in controllers**, never entities | No password hashes in responses; tables can change without changing the API. |
 | **Errors as `ProblemDetail`** (standard JSON error format) | One consistent error shape for the frontend to handle. |
 | **Warnings returned alongside results** | Rules that "warn, not block" come back as a `warnings` list in the response for the frontend to show. |
